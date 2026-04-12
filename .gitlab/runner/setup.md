@@ -57,16 +57,9 @@ test-oidc:
     name: amazon/aws-cli:2.22
     entrypoint: [""]
   script:
-    - >
-      export $(
-        aws sts assume-role-with-web-identity
-        --role-arn $ROLE_ARN
-        --role-session-name "test-${CI_JOB_ID}"
-        --web-identity-token $GITLAB_OIDC_TOKEN
-        --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]'
-        --output text
-        | awk '{print "AWS_ACCESS_KEY_ID="$1, "AWS_SECRET_ACCESS_KEY="$2, "AWS_SESSION_TOKEN="$3}'
-      )
+    - export AWS_WEB_IDENTITY_TOKEN_FILE=/tmp/web_identity_token
+    - echo "$GITLAB_OIDC_TOKEN" > $AWS_WEB_IDENTITY_TOKEN_FILE
+    - export AWS_ROLE_ARN=$ROLE_ARN
     - aws sts get-caller-identity
 ```
 

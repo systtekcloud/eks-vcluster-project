@@ -9,7 +9,7 @@ verify:health:
     entrypoint: [""]
   extends: .aws_oidc_auth
   script:
-    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-dev
+    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-${DEPLOY_ENV}
 
     # Check all monitoring pods are running
     - echo "=== Checking pod status ==="
@@ -33,6 +33,10 @@ verify:health:
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
       when: manual
+    - if: $CI_COMMIT_BRANCH == "pre"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "dev"
+      when: manual
   needs:
     - helm:deploy
 
@@ -43,7 +47,7 @@ verify:metrics:
     entrypoint: [""]
   extends: .aws_oidc_auth
   script:
-    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-dev
+    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-${DEPLOY_ENV}
 
     # Verify Prometheus has active targets
     - echo "=== Checking Prometheus targets ==="
@@ -63,6 +67,10 @@ verify:metrics:
 
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "pre"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "dev"
       when: manual
   needs:
     - helm:deploy

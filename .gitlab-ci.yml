@@ -3,6 +3,19 @@
 # Authentication via OIDC federation (no static AWS credentials)
 # =============================================================================
 
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      variables:
+        DEPLOY_ENV: "pro"
+    - if: $CI_COMMIT_BRANCH == "pre"
+      variables:
+        DEPLOY_ENV: "pre"
+    - if: $CI_COMMIT_BRANCH == "dev"
+      variables:
+        DEPLOY_ENV: "dev"
+    - when: always
+
 stages:
   - validate
   - plan

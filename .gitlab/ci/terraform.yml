@@ -69,5 +69,5 @@ terraform:apply:
     - if: $CI_COMMIT_BRANCH == "dev"
       when: manual
   environment:
-    name: $CI_COMMIT_BRANCH
+    name: $DEPLOY_ENV
     action: start
