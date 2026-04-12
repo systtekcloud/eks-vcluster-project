@@ -20,6 +20,16 @@ Las etapas de la pipeline están ordenadas de izquierda a derecha:
 
 ---
 
+## 🔀 Gestión Multi-Entorno Dinámica (DEPLOY_ENV)
+La pipeline implementa un enrutamiento inteligente basado en ramas (`main`, `pre`, `dev`). Utilizando el bloque `workflow:rules` en la raíz de `.gitlab-ci.yml`, se fija globalmente la variable `$DEPLOY_ENV` a su entorno representativo (`pro`, `pre`, `dev`).
+
+Esta estandarización permite que todos los contextos del pipeline se alineen automáticamente de forma nativa e independiente de código condicional Bash complejo:
+1. **Entornos unificados en GitLab**: Todas las capas (Terraform, Helm, etc.) se agrupan en los mismos entornos lógicos dentro del menú `Deployments > Environments` gracias a la instrucción global `environment: name: $DEPLOY_ENV`.
+2. **Nombres de clúster consistentes**: Los trabajos y verificaciones de Helm operan inyectando `--name lab02-eks-monitoring-${DEPLOY_ENV}`, aislando con garantías la capa de monitorización de modo que nunca afecte al clúster equivocado.
+3. **Archivos Helm sobreescritos**: Helm llama dinámicamente a archivos como `values-${DEPLOY_ENV}.yaml`, facilitando pasar variables customizadas como cuotas de almacenamiento y configuraciones de Prometheus adaptadas entre producción y desarrollo.
+
+---
+
 ## Estrategia de Autenticación (`.aws_oidc_auth`)
 A lo largo de todos los jobs que interactúan con AWS (tanto Terraform, como Helm y `kubectl`), se emplea una plantilla heredable (`extends: .aws_oidc_auth`). 
 
