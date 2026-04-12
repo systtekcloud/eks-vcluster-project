@@ -18,10 +18,9 @@ provider "aws" {
   }
 }
 
-# Configure kubernetes/helm providers using EKS cluster data
 provider "kubernetes" {
   host                   = module.eks.cluster_endpoint
-  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
+  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority)
 
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
@@ -33,7 +32,7 @@ provider "kubernetes" {
 provider "helm" {
   kubernetes {
     host                   = module.eks.cluster_endpoint
-    cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
+    cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority)
 
     exec {
       api_version = "client.authentication.k8s.io/v1beta1"
@@ -45,7 +44,7 @@ provider "helm" {
 
 provider "kubectl" {
   host                   = module.eks.cluster_endpoint
-  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
+  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority)
   load_config_file       = false
 
   exec {
@@ -83,100 +82,115 @@ module "vpc" {
 # EKS Cluster
 # -----------------------------------------------------------------------------
 module "eks" {
-  source  = "terraform-aws-modules/eks/aws"
-  version = "~> 20.0"
+  source = "../modules/eks"
 
+  project_name    = var.project_name
   cluster_name    = local.cluster_name
-  cluster_version = "1.35"
+  cluster_version = var.cluster_version
 
-  vpc_id     = module.vpc.vpc_id
-  subnet_ids = module.vpc.private_subnet_ids
+  vpc_id             = module.vpc.vpc_id
+  public_subnet_ids  = module.vpc.public_subnet_ids
+  private_subnet_ids = module.vpc.private_subnet_ids
 
-  # EKS Access Entry for Karpenter and others
-  enable_cluster_creator_admin_permissions = true
-
-  # Set node security group tags for Karpenter discovery
-  node_security_group_tags = {
-    "karpenter.sh/discovery" = local.cluster_name
-  }
-
-  cluster_addons = {
-    coredns                = {}
-    kube-proxy             = {}
-    vpc-cni                = {}
-    eks-pod-identity-agent = {}
-  }
-
-  eks_managed_node_groups = {
-    system = {
-      instance_types = [var.system_node_instance_type]
-      min_size       = var.system_node_min_size
-      max_size       = var.system_node_max_size
-      desired_size   = var.system_node_desired_size
-
-      labels = {
-        "role" = "system"
-      }
-    }
-  }
+  system_node_instance_type = var.system_node_instance_type
+  system_node_desired_size  = var.system_node_desired_size
+  system_node_min_size      = var.system_node_min_size
+  system_node_max_size      = var.system_node_max_size
 
   tags = local.common_tags
 }
 
 # -----------------------------------------------------------------------------
-# Karpenter Infrastructure (IAM, SQS, EventBridge)
+# Karpenter (IAM + SQS + EventBridge + Helm)
 # -----------------------------------------------------------------------------
 module "karpenter" {
-  source  = "terraform-aws-modules/eks/aws//modules/karpenter"
-  version = "~> 20.0"
+  source = "../modules/karpenter"
 
-  cluster_name = module.eks.cluster_name
-
-  enable_pod_identity             = true
-  create_pod_identity_association = true
-
-  # Used to attach additional policies if needed
-  node_iam_role_additional_policies = {
-    AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
-  }
+  project_name      = var.project_name
+  region            = var.region
+  cluster_name      = module.eks.cluster_name
+  cluster_endpoint  = module.eks.cluster_endpoint
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+  node_role_arn     = module.eks.node_role_arn
+  karpenter_version = var.karpenter_version
 
   tags = local.common_tags
 }
 
 # -----------------------------------------------------------------------------
-# Karpenter Helm Installation
+# GitLab OIDC (CI/CD authentication)
 # -----------------------------------------------------------------------------
-resource "helm_release" "karpenter_crd" {
-  namespace    = "kube-system"
-  name         = "karpenter-crd"
-  repository   = "oci://public.ecr.aws/karpenter"
-  chart        = "karpenter-crd"
-  version      = var.karpenter_version
-  wait         = true
-  replace      = true
-  force_update = true
+module "gitlab_oidc" {
+  source = "../modules/gitlab-oidc"
 
-  lifecycle {
-    ignore_changes = [metadata]
-  }
+  project_name        = var.project_name
+  region              = var.region
+  gitlab_project_path = var.gitlab_project_path
+
+  tags = local.common_tags
 }
 
-resource "helm_release" "karpenter" {
-  namespace  = "kube-system"
-  name       = "karpenter"
-  repository = "oci://public.ecr.aws/karpenter"
-  chart      = "karpenter"
-  version    = var.karpenter_version
+# -----------------------------------------------------------------------------
+# ArgoCD — único helm_release gestionado por Terraform
+# Bootstrapea todo el stack de plataforma via App of Apps
+# -----------------------------------------------------------------------------
+resource "helm_release" "argocd" {
+  name             = "argocd"
+  namespace        = "argocd"
+  create_namespace = true
+  repository       = "https://argoproj.github.io/argo-helm"
+  chart            = "argo-cd"
+  version          = var.argocd_version
+  wait             = true
+  timeout          = 600
 
   values = [
     yamlencode({
-      settings = {
-        clusterName       = module.eks.cluster_name
-        clusterEndpoint   = module.eks.cluster_endpoint
-        interruptionQueue = module.karpenter.queue_name
+      server = {
+        service = {
+          type = "ClusterIP"
+        }
+      }
+      configs = {
+        params = {
+          "server.insecure" = true
+        }
       }
     })
   ]
 
-  depends_on = [helm_release.karpenter_crd, module.eks]
+  depends_on = [module.eks]
+}
+
+# ArgoCD App of Apps — apunta a gitops/platform/ en el repo
+resource "kubectl_manifest" "argocd_app_of_apps" {
+  yaml_body = yamlencode({
+    apiVersion = "argoproj.io/v1alpha1"
+    kind       = "Application"
+    metadata = {
+      name      = "platform"
+      namespace = "argocd"
+    }
+    spec = {
+      project = "default"
+      source = {
+        repoURL        = var.gitops_repo_url
+        targetRevision = "HEAD"
+        path           = "gitops/platform"
+      }
+      destination = {
+        server    = "https://kubernetes.default.svc"
+        namespace = "argocd"
+      }
+      syncPolicy = {
+        automated = {
+          prune    = true
+          selfHeal = true
+        }
+      }
+    }
+  })
+
+  depends_on = [helm_release.argocd]
 }
