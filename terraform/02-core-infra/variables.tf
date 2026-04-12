@@ -86,3 +86,14 @@ variable "gitlab_project_path" {
   description = "GitLab project path for OIDC subject claim (e.g., group/project)"
   type        = string
 }
+
+variable "argocd_version" {
+  description = "ArgoCD Helm chart version"
+  type        = string
+  default     = "7.7.0"
+}
+
+variable "gitops_repo_url" {
+  description = "Git repository URL that ArgoCD will sync (this repo)"
+  type        = string
+}
