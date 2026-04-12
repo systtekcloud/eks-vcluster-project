@@ -81,3 +81,8 @@ variable "karpenter_nodepool_cpu_limit" {
   type        = number
   default     = 10
 }
+
+variable "gitlab_project_path" {
+  description = "GitLab project path for OIDC subject claim (e.g., group/project)"
+  type        = string
+}

@@ -8,3 +8,5 @@ system_node_desired_size  = 3
 system_node_max_size      = 10
 
 karpenter_nodepool_cpu_limit = 50
+
+gitlab_project_path = "systtekcloud/eks-monitoring-cluster"
