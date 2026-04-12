@@ -24,7 +24,7 @@ variables:
     GITLAB_OIDC_TOKEN:
       aud: https://gitlab.com
   before_script:
-    - apk add --no-cache aws-cli
+    - apk add --no-cache --upgrade aws-cli expat
     - export AWS_WEB_IDENTITY_TOKEN_FILE=/tmp/web_identity_token
     - echo "$GITLAB_OIDC_TOKEN" > $AWS_WEB_IDENTITY_TOKEN_FILE
     - export AWS_ROLE_ARN=$ROLE_ARN
