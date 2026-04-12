@@ -10,7 +10,7 @@ output "cluster_endpoint" {
 
 output "cluster_certificate_authority" {
   description = "Base64 encoded certificate data for the cluster"
-  value       = module.eks.cluster_certificate_authority
+  value       = module.eks.cluster_certificate_authority_data
   sensitive   = true
 }
 

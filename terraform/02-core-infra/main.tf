@@ -21,37 +21,37 @@ provider "aws" {
 # Configure kubernetes/helm providers using EKS cluster data
 provider "kubernetes" {
   host                   = module.eks.cluster_endpoint
-  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority)
+  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
 
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
     command     = "aws"
-    args        = ["eks", "get-token", "--cluster-name", local.cluster_name, "--region", var.region]
+    args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.region]
   }
 }
 
 provider "helm" {
   kubernetes {
     host                   = module.eks.cluster_endpoint
-    cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority)
+    cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
 
     exec {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
-      args        = ["eks", "get-token", "--cluster-name", local.cluster_name, "--region", var.region]
+      args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.region]
     }
   }
 }
 
 provider "kubectl" {
   host                   = module.eks.cluster_endpoint
-  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority)
+  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
   load_config_file       = false
 
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
     command     = "aws"
-    args        = ["eks", "get-token", "--cluster-name", local.cluster_name, "--region", var.region]
+    args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.region]
   }
 }
 
@@ -80,39 +80,103 @@ module "vpc" {
 }
 
 # -----------------------------------------------------------------------------
-# EKS
+# EKS Cluster
 # -----------------------------------------------------------------------------
 module "eks" {
-  source = "../modules/eks"
+  source  = "terraform-aws-modules/eks/aws"
+  version = "~> 20.0"
 
-  project_name              = var.project_name
-  cluster_name              = local.cluster_name
-  cluster_version           = var.cluster_version
-  vpc_id                    = module.vpc.vpc_id
-  public_subnet_ids         = module.vpc.public_subnet_ids
-  private_subnet_ids        = module.vpc.private_subnet_ids
-  system_node_instance_type = var.system_node_instance_type
-  system_node_desired_size  = var.system_node_desired_size
-  system_node_min_size      = var.system_node_min_size
-  system_node_max_size      = var.system_node_max_size
-  tags                      = local.common_tags
+  cluster_name    = local.cluster_name
+  cluster_version = "1.31" # Updated to a valid version (1.35 was invalid)
+
+  vpc_id     = module.vpc.vpc_id
+  subnet_ids = module.vpc.private_subnet_ids
+
+  # EKS Access Entry for Karpenter and others
+  enable_cluster_creator_admin_permissions = true
+
+  # Set node security group tags for Karpenter discovery
+  node_security_group_tags = {
+    "karpenter.sh/discovery" = local.cluster_name
+  }
+
+  cluster_addons = {
+    coredns                = {}
+    kube-proxy             = {}
+    vpc-cni                = {}
+    eks-pod-identity-agent = {}
+  }
+
+  eks_managed_node_groups = {
+    system = {
+      instance_types = [var.system_node_instance_type]
+      min_size       = var.system_node_min_size
+      max_size       = var.system_node_max_size
+      desired_size   = var.system_node_desired_size
+
+      labels = {
+        "role" = "system"
+      }
+    }
+  }
+
+  tags = local.common_tags
 }
 
 # -----------------------------------------------------------------------------
-# Karpenter
+# Karpenter Infrastructure (IAM, SQS, EventBridge)
 # -----------------------------------------------------------------------------
 module "karpenter" {
-  source = "../modules/karpenter"
+  source  = "terraform-aws-modules/eks/aws//modules/karpenter"
+  version = "~> 20.0"
 
-  project_name      = var.project_name
-  region            = var.region
-  cluster_name      = module.eks.cluster_name
-  cluster_endpoint  = module.eks.cluster_endpoint
-  oidc_provider_arn = module.eks.oidc_provider_arn
-  oidc_provider_url = module.eks.oidc_provider_url
-  node_role_arn     = module.eks.node_role_arn
-  karpenter_version = var.karpenter_version
-  tags              = local.common_tags
+  cluster_name = module.eks.cluster_name
 
-  depends_on = [module.eks]
+  enable_pod_identity             = true
+  create_pod_identity_association = true
+
+  # Used to attach additional policies if needed
+  node_iam_role_additional_policies = {
+    AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+  }
+
+  tags = local.common_tags
+}
+
+# -----------------------------------------------------------------------------
+# Karpenter Helm Installation
+# -----------------------------------------------------------------------------
+resource "helm_release" "karpenter_crd" {
+  namespace        = "kube-system"
+  name             = "karpenter-crd"
+  repository       = "oci://public.ecr.aws/karpenter"
+  chart            = "karpenter-crd"
+  version          = var.karpenter_version
+  wait             = true
+  replace          = true
+  force_update     = true
+
+  lifecycle {
+    ignore_changes = [metadata]
+  }
+}
+
+resource "helm_release" "karpenter" {
+  namespace  = "kube-system"
+  name       = "karpenter"
+  repository = "oci://public.ecr.aws/karpenter"
+  chart      = "karpenter"
+  version    = var.karpenter_version
+
+  values = [
+    yamlencode({
+      settings = {
+        clusterName       = module.eks.cluster_name
+        clusterEndpoint   = module.eks.cluster_endpoint
+        interruptionQueue = module.karpenter.queue_name
+      }
+    })
+  ]
+
+  depends_on = [helm_release.karpenter_crd, module.eks]
 }

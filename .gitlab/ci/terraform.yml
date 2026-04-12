@@ -71,3 +71,27 @@ terraform:apply:
   environment:
     name: $DEPLOY_ENV
     action: start
+
+terraform:destroy:
+  stage: deploy-infra
+  image:
+    name: hashicorp/terraform:1.10
+    entrypoint: [""]
+  extends: .aws_oidc_auth
+  script:
+    - cd $TF_DIR
+    - export TARGET_BRANCH=${CI_COMMIT_BRANCH:-$CI_MERGE_REQUEST_TARGET_BRANCH_NAME}
+    - export ENV_NAME=$(if [ "$TARGET_BRANCH" == "main" ]; then echo "pro"; elif [ "$TARGET_BRANCH" == "pre" ]; then echo "pre"; else echo "dev"; fi)
+    - echo "Destroying environment -> $ENV_NAME"
+    - terraform init
+    - terraform workspace select $ENV_NAME || terraform workspace new $ENV_NAME
+    - terraform destroy -auto-approve -var-file="environments/${ENV_NAME}.tfvars" -input=false
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "pre"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "dev"
+      when: manual
