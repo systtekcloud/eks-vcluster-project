@@ -1,0 +1,29 @@
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/*.tfplan
+terraform/tfplan
+terraform/.terraform.lock.hcl
+terraform/terraform.tfvars
+
+# Helm
+helm/charts/monitoring/charts/
+helm/charts/monitoring/Chart.lock
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# MCP
+.mcp.json
+
+# Secrets
+*.pem
+*.key

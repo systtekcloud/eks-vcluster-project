@@ -1,0 +1,23 @@
+# =============================================================================
+# ServiceMonitor for Sample App
+# Tells Prometheus to scrape the /metrics endpoint of the sample-app
+# =============================================================================
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: sample-app
+  namespace: monitoring
+  labels:
+    app: sample-app
+    release: monitoring # Must match Prometheus serviceMonitorSelector
+spec:
+  selector:
+    matchLabels:
+      app: sample-app
+  endpoints:
+    - port: metrics
+      interval: 15s
+      path: /metrics
+  namespaceSelector:
+    matchNames:
+      - monitoring

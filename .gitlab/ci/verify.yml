@@ -1,0 +1,68 @@
+# =============================================================================
+# Verification Jobs
+# =============================================================================
+
+verify:health:
+  stage: verify
+  image:
+    name: bitnami/kubectl:1.31
+    entrypoint: [""]
+  extends: .aws_oidc_auth
+  script:
+    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-dev
+
+    # Check all monitoring pods are running
+    - echo "=== Checking pod status ==="
+    - kubectl get pods -n monitoring
+    - kubectl wait --for=condition=Ready pods --all -n monitoring --timeout=300s
+
+    # Check Prometheus is responding
+    - echo "=== Checking Prometheus health ==="
+    - |
+      kubectl run health-check --rm -i --restart=Never \
+        --image=curlimages/curl:8.11.1 -- \
+        curl -sf http://monitoring-kube-prometheus-stack-prometheus.monitoring:9090/-/healthy
+
+    # Check Grafana is responding
+    - echo "=== Checking Grafana health ==="
+    - |
+      kubectl run grafana-check --rm -i --restart=Never \
+        --image=curlimages/curl:8.11.1 -- \
+        curl -sf http://monitoring-kube-prometheus-stack-grafana.monitoring:80/api/health
+
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+  needs:
+    - helm:deploy
+
+verify:metrics:
+  stage: verify
+  image:
+    name: bitnami/kubectl:1.31
+    entrypoint: [""]
+  extends: .aws_oidc_auth
+  script:
+    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-dev
+
+    # Verify Prometheus has active targets
+    - echo "=== Checking Prometheus targets ==="
+    - |
+      kubectl run target-check --rm -i --restart=Never \
+        --image=curlimages/curl:8.11.1 -- \
+        curl -sf http://monitoring-kube-prometheus-stack-prometheus.monitoring:9090/api/v1/targets \
+        | grep -c '"health":"up"'
+
+    # Verify kube-state-metrics are flowing
+    - echo "=== Checking kube-state-metrics ==="
+    - |
+      kubectl run metrics-check --rm -i --restart=Never \
+        --image=curlimages/curl:8.11.1 -- \
+        curl -sf 'http://monitoring-kube-prometheus-stack-prometheus.monitoring:9090/api/v1/query?query=up' \
+        | grep '"resultType":"vector"'
+
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+  needs:
+    - helm:deploy

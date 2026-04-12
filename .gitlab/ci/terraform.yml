@@ -1,0 +1,57 @@
+# =============================================================================
+# Terraform Jobs
+# =============================================================================
+
+terraform:validate:
+  stage: validate
+  image:
+    name: hashicorp/terraform:1.10
+    entrypoint: [""]
+  extends: .aws_oidc_auth
+  script:
+    - cd $TF_DIR
+    - terraform init -backend=false
+    - terraform fmt -check -recursive
+    - terraform validate
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+    - if: $CI_COMMIT_BRANCH == "main"
+
+terraform:plan:
+  stage: plan
+  image:
+    name: hashicorp/terraform:1.10
+    entrypoint: [""]
+  extends: .aws_oidc_auth
+  script:
+    - cd $TF_DIR
+    - terraform init
+    - terraform plan -out=tfplan -input=false
+  artifacts:
+    paths:
+      - $TF_DIR/tfplan
+      - $TF_DIR/.terraform
+      - $TF_DIR/.terraform.lock.hcl
+    expire_in: 1 day
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+    - if: $CI_COMMIT_BRANCH == "main"
+
+terraform:apply:
+  stage: deploy-infra
+  image:
+    name: hashicorp/terraform:1.10
+    entrypoint: [""]
+  extends: .aws_oidc_auth
+  script:
+    - cd $TF_DIR
+    - terraform init
+    - terraform apply -auto-approve -input=false tfplan
+  dependencies:
+    - terraform:plan
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+  environment:
+    name: production
+    action: start

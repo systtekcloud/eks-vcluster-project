@@ -1,0 +1,46 @@
+# =============================================================================
+# Helm Jobs
+# =============================================================================
+
+helm:lint:
+  stage: validate
+  image:
+    name: alpine/helm:3.16
+    entrypoint: [""]
+  script:
+    - cd $HELM_DIR
+    - helm dependency build
+    - helm lint .
+    - helm template test . --debug > /dev/null
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+    - if: $CI_COMMIT_BRANCH == "main"
+
+helm:deploy:
+  stage: deploy-monitoring
+  image:
+    name: alpine/helm:3.16
+    entrypoint: [""]
+  extends: .aws_oidc_auth
+  script:
+    # Configure kubeconfig
+    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-dev
+    # Deploy monitoring stack
+    - cd $HELM_DIR
+    - helm dependency build
+    - |
+      helm upgrade --install monitoring . \
+        --namespace monitoring \
+        --create-namespace \
+        --values values.yaml \
+        --values values-dev.yaml \
+        --wait \
+        --timeout 10m
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+  needs:
+    - terraform:apply
+  environment:
+    name: production
+    action: start
