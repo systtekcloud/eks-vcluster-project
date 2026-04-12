@@ -16,6 +16,8 @@ terraform:validate:
   rules:
     - if: $CI_MERGE_REQUEST_IID
     - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "pre"
+    - if: $CI_COMMIT_BRANCH == "dev"
 
 terraform:plan:
   stage: plan
@@ -25,8 +27,12 @@ terraform:plan:
   extends: .aws_oidc_auth
   script:
     - cd $TF_DIR
+    - export TARGET_BRANCH=${CI_COMMIT_BRANCH:-$CI_MERGE_REQUEST_TARGET_BRANCH_NAME}
+    - export ENV_NAME=$(if [ "$TARGET_BRANCH" == "main" ]; then echo "pro"; elif [ "$TARGET_BRANCH" == "pre" ]; then echo "pre"; else echo "dev"; fi)
+    - echo "Planning for environment -> $ENV_NAME"
     - terraform init
-    - terraform plan -out=tfplan -input=false
+    - terraform workspace select $ENV_NAME || terraform workspace new $ENV_NAME
+    - terraform plan -var-file="environments/${ENV_NAME}.tfvars" -out=tfplan -input=false
   artifacts:
     paths:
       - $TF_DIR/tfplan
@@ -36,6 +42,8 @@ terraform:plan:
   rules:
     - if: $CI_MERGE_REQUEST_IID
     - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "pre"
+    - if: $CI_COMMIT_BRANCH == "dev"
 
 terraform:apply:
   stage: deploy-infra
@@ -45,13 +53,21 @@ terraform:apply:
   extends: .aws_oidc_auth
   script:
     - cd $TF_DIR
+    - export TARGET_BRANCH=${CI_COMMIT_BRANCH:-$CI_MERGE_REQUEST_TARGET_BRANCH_NAME}
+    - export ENV_NAME=$(if [ "$TARGET_BRANCH" == "main" ]; then echo "pro"; elif [ "$TARGET_BRANCH" == "pre" ]; then echo "pre"; else echo "dev"; fi)
+    - echo "Applying to environment -> $ENV_NAME"
     - terraform init
+    - terraform workspace select $ENV_NAME || terraform workspace new $ENV_NAME
     - terraform apply -auto-approve -input=false tfplan
   dependencies:
     - terraform:plan
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
       when: manual
+    - if: $CI_COMMIT_BRANCH == "pre"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "dev"
+      when: manual
   environment:
-    name: production
+    name: $CI_COMMIT_BRANCH
     action: start

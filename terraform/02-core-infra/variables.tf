@@ -1,10 +1,19 @@
-# -----------------------------------------------------------------------------
-# General
-# -----------------------------------------------------------------------------
 variable "region" {
   description = "AWS region for all resources"
   type        = string
   default     = "eu-west-1"
+}
+
+variable "aws_profile" {
+  description = "AWS CLI profile to use for authentication (optional)"
+  type        = string
+  default     = null
+}
+
+variable "aws_assume_role_arn" {
+  description = "IAM Role ARN to assume for Terraform execution (optional)"
+  type        = string
+  default     = null
 }
 
 variable "project_name" {
@@ -25,22 +34,16 @@ variable "tags" {
   default     = {}
 }
 
-# -----------------------------------------------------------------------------
-# VPC
-# -----------------------------------------------------------------------------
 variable "vpc_cidr" {
   description = "CIDR block for the VPC"
   type        = string
   default     = "10.0.0.0/16"
 }
 
-# -----------------------------------------------------------------------------
-# EKS
-# -----------------------------------------------------------------------------
 variable "cluster_version" {
   description = "Kubernetes version for the EKS cluster"
   type        = string
-  default     = "1.34"
+  default     = "1.35"
 }
 
 variable "system_node_instance_type" {
@@ -67,9 +70,6 @@ variable "system_node_max_size" {
   default     = 3
 }
 
-# -----------------------------------------------------------------------------
-# Karpenter
-# -----------------------------------------------------------------------------
 variable "karpenter_version" {
   description = "Karpenter Helm chart version"
   type        = string
@@ -80,18 +80,4 @@ variable "karpenter_nodepool_cpu_limit" {
   description = "Maximum vCPUs that Karpenter can provision"
   type        = number
   default     = 10
-}
-
-# -----------------------------------------------------------------------------
-# GitLab OIDC
-# -----------------------------------------------------------------------------
-variable "gitlab_url" {
-  description = "GitLab instance URL for OIDC federation"
-  type        = string
-  default     = "https://gitlab.com"
-}
-
-variable "gitlab_project_path" {
-  description = "GitLab project path (e.g., group/project) for OIDC subject claim"
-  type        = string
 }

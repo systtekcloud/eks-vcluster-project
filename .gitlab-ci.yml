@@ -11,7 +11,7 @@ stages:
   - verify
 
 variables:
-  TF_DIR: terraform
+  TF_DIR: terraform/02-core-infra
   HELM_DIR: helm/charts/monitoring
   AWS_DEFAULT_REGION: eu-west-1
   TF_IN_AUTOMATION: "true"

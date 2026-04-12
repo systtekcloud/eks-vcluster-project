@@ -1,11 +1,12 @@
 # Terraform
-terraform/.terraform/
-terraform/*.tfstate
-terraform/*.tfstate.backup
-terraform/*.tfplan
-terraform/tfplan
-terraform/.terraform.lock.hcl
-terraform/terraform.tfvars
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.backup
+**/*.tfplan
+**/tfplan
+**/.terraform.lock.hcl
+terraform.tfvars
+**/terraform.tfvars
 
 # Helm
 helm/charts/monitoring/charts/
@@ -23,6 +24,9 @@ Thumbs.db
 
 # MCP
 .mcp.json
+
+# Claude
+.claude/
 
 # Secrets
 *.pem

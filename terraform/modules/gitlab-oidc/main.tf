@@ -39,10 +39,10 @@ resource "aws_iam_role" "gitlab_ci" {
         Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
           StringEquals = {
-            "${var.gitlab_url}:aud" = var.gitlab_url
+            "${replace(var.gitlab_url, "https://", "")}:aud" = var.gitlab_url
           }
           StringLike = {
-            "${var.gitlab_url}:sub" = "project_path:${var.gitlab_project_path}:ref_type:branch:ref:*"
+            "${replace(var.gitlab_url, "https://", "")}:sub" = "project_path:${var.gitlab_project_path}:ref_type:branch:ref:*"
           }
         }
       }
@@ -155,6 +155,19 @@ resource "aws_iam_role_policy" "gitlab_ci_terraform" {
           "iam:RemoveRoleFromInstanceProfile",
           "iam:TagInstanceProfile",
           "iam:ListInstanceProfilesForRole",
+          "iam:CreateServiceLinkedRole",
+          "iam:UpdateAssumeRolePolicy",
+          "iam:PutRolePermissionsBoundary"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "EKSAdditionalInfrastructure"
+        Effect = "Allow"
+        Action = [
+          "kms:*",
+          "logs:*",
+          "autoscaling:*"
         ]
         Resource = "*"
       },

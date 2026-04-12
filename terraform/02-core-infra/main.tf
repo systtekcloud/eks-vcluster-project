@@ -1,10 +1,13 @@
-# =============================================================================
-# Root Module — Lab02 EKS Monitoring
-# Orchestrates VPC → EKS → Karpenter → GitLab OIDC
-# =============================================================================
-
 provider "aws" {
-  region = var.region
+  region  = var.region
+  profile = var.aws_profile
+
+  dynamic "assume_role" {
+    for_each = var.aws_assume_role_arn != null ? [1] : []
+    content {
+      role_arn = var.aws_assume_role_arn
+    }
+  }
 
   default_tags {
     tags = {
@@ -68,7 +71,7 @@ locals {
 # VPC
 # -----------------------------------------------------------------------------
 module "vpc" {
-  source = "./modules/vpc"
+  source = "../modules/vpc"
 
   vpc_cidr     = var.vpc_cidr
   project_name = var.project_name
@@ -80,7 +83,7 @@ module "vpc" {
 # EKS
 # -----------------------------------------------------------------------------
 module "eks" {
-  source = "./modules/eks"
+  source = "../modules/eks"
 
   project_name              = var.project_name
   cluster_name              = local.cluster_name
@@ -99,7 +102,7 @@ module "eks" {
 # Karpenter
 # -----------------------------------------------------------------------------
 module "karpenter" {
-  source = "./modules/karpenter"
+  source = "../modules/karpenter"
 
   project_name      = var.project_name
   region            = var.region
@@ -110,17 +113,4 @@ module "karpenter" {
   node_role_arn     = module.eks.node_role_arn
   karpenter_version = var.karpenter_version
   tags              = local.common_tags
-}
-
-# -----------------------------------------------------------------------------
-# GitLab OIDC
-# -----------------------------------------------------------------------------
-module "gitlab_oidc" {
-  source = "./modules/gitlab-oidc"
-
-  project_name        = var.project_name
-  region              = var.region
-  gitlab_url          = var.gitlab_url
-  gitlab_project_path = var.gitlab_project_path
-  tags                = local.common_tags
 }
