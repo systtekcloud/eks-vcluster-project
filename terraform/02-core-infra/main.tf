@@ -113,4 +113,6 @@ module "karpenter" {
   node_role_arn     = module.eks.node_role_arn
   karpenter_version = var.karpenter_version
   tags              = local.common_tags
+
+  depends_on = [module.eks]
 }
