@@ -19,7 +19,7 @@ variable "aws_assume_role_arn" {
 variable "project_name" {
   description = "Project name used for resource naming and tagging"
   type        = string
-  default     = "lab02-eks-monitoring"
+  default     = "eks-monitoring-cluster"
 }
 
 variable "environment" {
