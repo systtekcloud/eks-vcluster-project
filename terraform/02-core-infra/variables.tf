@@ -43,7 +43,7 @@ variable "vpc_cidr" {
 variable "cluster_version" {
   description = "Kubernetes version for the EKS cluster"
   type        = string
-  default     = "1.31"
+  default     = "1.35"
 }
 
 variable "system_node_instance_type" {
