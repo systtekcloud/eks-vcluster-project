@@ -190,6 +190,20 @@ resource "aws_cloudwatch_event_target" "instance_rebalance" {
 }
 
 # -----------------------------------------------------------------------------
+# Helm Release — Karpenter CRDs
+# Installs Karpenter Custom Resource Definitions (required for v1.0+)
+# -----------------------------------------------------------------------------
+resource "helm_release" "karpenter_crd" {
+  namespace  = local.karpenter_namespace
+  name       = "karpenter-crd"
+  repository = "oci://public.ecr.aws/karpenter"
+  chart      = "karpenter-crd"
+  version    = var.karpenter_version
+  wait       = true
+  timeout    = 300
+}
+
+# -----------------------------------------------------------------------------
 # Helm Release — Karpenter
 # Deployed on system node group (tolerates CriticalAddonsOnly taint)
 # -----------------------------------------------------------------------------
@@ -200,6 +214,9 @@ resource "helm_release" "karpenter" {
   chart      = "karpenter"
   version    = var.karpenter_version
   wait       = true
+  timeout    = 600
+
+  depends_on = [helm_release.karpenter_crd]
 
   set {
     name  = "settings.clusterName"
