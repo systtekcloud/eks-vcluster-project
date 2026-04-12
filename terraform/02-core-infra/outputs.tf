@@ -10,7 +10,7 @@ output "cluster_endpoint" {
 
 output "cluster_certificate_authority" {
   description = "Base64 encoded certificate data for the cluster"
-  value       = module.eks.cluster_certificate_authority_data
+  value       = module.eks.cluster_certificate_authority
   sensitive   = true
 }
 
@@ -22,4 +22,19 @@ output "kubeconfig_command" {
 output "vpc_id" {
   description = "ID of the VPC"
   value       = module.vpc.vpc_id
+}
+
+output "karpenter_controller_role_arn" {
+  description = "ARN of the Karpenter controller IAM role"
+  value       = module.karpenter.controller_role_arn
+}
+
+output "gitlab_ci_role_arn" {
+  description = "ARN of the GitLab CI/CD IAM role"
+  value       = module.gitlab_oidc.role_arn
+}
+
+output "argocd_namespace" {
+  description = "Namespace where ArgoCD is installed"
+  value       = "argocd"
 }
