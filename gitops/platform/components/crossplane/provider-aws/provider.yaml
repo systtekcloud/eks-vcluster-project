@@ -8,7 +8,7 @@ metadata:
 spec:
   project: platform
   source:
-    repoURL: 'https://github.com/systtekcloud/eks-monitoring-cluster'  # Este repo
+    repoURL: 'https://github.com/eks-vcluster-platform/eks-vcluster'  # Este repo
     targetRevision: HEAD
     path: gitops/platform/components/crossplane/provider-aws/manifests
   destination:

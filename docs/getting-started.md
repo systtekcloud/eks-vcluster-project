@@ -17,7 +17,7 @@ AWS profile `devops` must be configured with credentials that can assume the `tf
 ## Step 1 — Clone and configure
 
 ```bash
-git clone https://gitlab.com/systtekcloud/eks-monitoring-cluster.git
+git clone https://gitlab.com/eks-vcluster-platform/eks-vcluster.git
 cd eks-monitoring-cluster
 ```
 
@@ -29,8 +29,8 @@ aws_assume_role_arn = "arn:aws:iam::<YOUR_ACCOUNT_ID>:role/tfadmin"
 region              = "eu-west-1"
 project_name        = "eks-monitoring-cluster"
 environment         = "dev"
-gitlab_project_path = "systtekcloud/eks-monitoring-cluster"
-gitops_repo_url     = "https://gitlab.com/systtekcloud/eks-monitoring-cluster.git"
+gitlab_project_path = "eks-vcluster-platform/eks-vcluster"
+gitops_repo_url     = "https://gitlab.com/eks-vcluster-platform/eks-vcluster.git"
 ```
 
 ## Step 2 — Bootstrap (one-time)
