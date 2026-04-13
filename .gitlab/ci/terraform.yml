@@ -12,8 +12,7 @@ terraform:validate:
   extends: .aws_oidc_auth
   script:
     - cd $TF_DIR
-    - terraform init -backend=false
-    - terraform workspace select $DEPLOY_ENV 2>/dev/null || terraform workspace new $DEPLOY_ENV
+    - terraform init -reconfigure -backend=false
     - terraform fmt -check -recursive
     - terraform validate
   rules:
