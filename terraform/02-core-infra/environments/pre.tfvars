@@ -3,7 +3,7 @@ project_name    = "eks-vcluster"
 cluster_version = "1.35"
 vpc_cidr        = "10.1.0.0/16"
 
-ecr_account_id  = "899237616120"
+ecr_account_id = "899237616120"
 
 system_node_instance_type = "t3.large"
 system_node_min_size      = 2
