@@ -25,7 +25,7 @@ The `terraform/terraform.tfvars` file is gitignored. It already exists locally w
 
 ```hcl
 aws_profile         = "devops"
-aws_assume_role_arn = "arn:aws:iam::899237616120:role/tfadmin"
+aws_assume_role_arn = "arn:aws:iam::<YOUR_ACCOUNT_ID>:role/tfadmin"
 region              = "eu-west-1"
 project_name        = "eks-monitoring-cluster"
 environment         = "dev"

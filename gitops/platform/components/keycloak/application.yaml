@@ -15,7 +15,8 @@ spec:
       values: |
         auth:
           adminUser: admin
-          adminPassword: "admin"    # Cambiar en producción real
+          existingSecret: keycloak-admin-secret      # Created by VSO from Vault
+          passwordSecretKey: admin-password
         postgresql:
           enabled: false           # Usamos CloudNativePG externo
         externalDatabase:
@@ -23,7 +24,7 @@ spec:
           port: 5432
           user: keycloak
           database: keycloak
-          existingSecret: keycloak-db-secret
+          existingSecret: keycloak-db-secret         # Created by VSO from Vault
           existingSecretPasswordKey: password
         service:
           type: ClusterIP

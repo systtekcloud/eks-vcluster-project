@@ -463,7 +463,7 @@ Si falla: leer el error, volver al task correspondiente y corregir.
 terraform plan \
   -var-file="environments/dev.tfvars" \
   -var="aws_profile=devops" \
-  -var="aws_assume_role_arn=arn:aws:iam::899237616120:role/tfadmin"
+  -var="aws_assume_role_arn=arn:aws:iam::<YOUR_ACCOUNT_ID>:role/tfadmin"
 ```
 
 Expected: Plan con recursos a crear. Verificar que aparezcan:
@@ -2065,7 +2065,7 @@ cd terraform/02-core-infra
 terraform apply \
   -var-file="environments/dev.tfvars" \
   -var="aws_profile=devops" \
-  -var="aws_assume_role_arn=arn:aws:iam::899237616120:role/tfadmin"
+  -var="aws_assume_role_arn=arn:aws:iam::<YOUR_ACCOUNT_ID>:role/tfadmin"
 ```
 
 Expected: `Apply complete! Resources: N added, 0 changed, 0 destroyed.`

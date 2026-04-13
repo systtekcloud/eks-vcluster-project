@@ -16,14 +16,16 @@ kubectl exec -it vault-0 -n vault -- vault status
 
 ## Required platform secrets
 
-### Keycloak DB password
+### Keycloak secrets
 
-Used by CloudNativePG to create the Keycloak database and by Keycloak to connect.
+Used by CloudNativePG (DB credentials) and Keycloak (admin password).
+VSO syncs these into K8s Secrets `keycloak-db-secret` and `keycloak-admin-secret`.
 
 ```bash
 kubectl exec -it vault-0 -n vault -- \
   vault kv put secret/platform/keycloak \
-    db_password=keycloak-pass
+    db_password=<choose-a-password> \
+    admin-password=<choose-a-password>
 ```
 
 ### Verify secrets were written
