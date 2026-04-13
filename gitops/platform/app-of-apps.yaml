@@ -43,8 +43,8 @@ metadata:
 spec:
   generators:
     - git:
-        repoURL: '{{ .repoURL }}'     # Sustituido por Terraform via kubectl_manifest
-        revision: HEAD
+        repoURL: 'https://gitlab.com/eks-vcluster-platform/eks-vcluster.git'
+        revision: dev
         directories:
           - path: gitops/platform/components/*
   template:
@@ -54,8 +54,8 @@ spec:
     spec:
       project: platform
       source:
-        repoURL: '{{ .repoURL }}'
-        targetRevision: HEAD
+        repoURL: 'https://gitlab.com/eks-vcluster-platform/eks-vcluster.git'
+        targetRevision: dev
         path: '{{path}}'
       destination:
         server: https://kubernetes.default.svc
