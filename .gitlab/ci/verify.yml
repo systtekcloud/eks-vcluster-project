@@ -22,13 +22,13 @@ verify:argocd:
                  prometheus-stack velero grafana kargo; do
         echo "Checking $app..."
         kubectl wait application/$app \
-          -n argocd \
+          -n argo \
           --for=jsonpath='{.status.health.status}'=Healthy \
           --timeout=600s || echo "WARNING: $app not healthy yet"
       done
 
     - echo "=== All applications status ==="
-    - kubectl get applications -n argocd
+    - kubectl get applications -n argo
 
   rules:
     - if: $CI_COMMIT_BRANCH == "main"

@@ -23,7 +23,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: platform
-  namespace: argocd
+  namespace: argo
 spec:
   description: Platform components managed by ArgoCD
   sourceRepos:
@@ -39,7 +39,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
   name: platform
-  namespace: argocd
+  namespace: argo
 spec:
   generators:
     - git:
@@ -50,7 +50,7 @@ spec:
   template:
     metadata:
       name: '{{path.basename}}'
-      namespace: argocd
+      namespace: argo
     spec:
       project: platform
       source:

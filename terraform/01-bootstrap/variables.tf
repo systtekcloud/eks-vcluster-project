@@ -19,7 +19,7 @@ variable "aws_assume_role_arn" {
 variable "project_name" {
   description = "Project name used for resource naming and tagging"
   type        = string
-  default     = "eks-monitoring-cluster"
+  default     = "eks-vcluster-platform"
 }
 
 variable "environment" {
@@ -45,7 +45,7 @@ variable "gitlab_project_path" {
   type        = string
 }
 
-variable "tfstate_bucket" {
-  description = "S3 bucket name used for Terraform state (grants CI role access)"
+variable "admin_principal_arn" {
+  description = "IAM user or role ARN allowed to assume the eksadmin role (e.g. arn:aws:iam::ACCOUNT:user/devops)"
   type        = string
 }

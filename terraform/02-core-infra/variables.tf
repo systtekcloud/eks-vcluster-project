@@ -4,6 +4,11 @@ variable "region" {
   default     = "eu-west-1"
 }
 
+variable "ecr_account_id" {
+  description = "AWS account ID for ECR"
+  type        = string
+}
+
 variable "aws_profile" {
   description = "AWS CLI profile to use for authentication (optional)"
   type        = string
@@ -73,7 +78,7 @@ variable "system_node_max_size" {
 variable "karpenter_version" {
   description = "Karpenter Helm chart version"
   type        = string
-  default     = "1.1.1"
+  default     = "1.11.1"
 }
 
 variable "karpenter_nodepool_cpu_limit" {
@@ -82,8 +87,13 @@ variable "karpenter_nodepool_cpu_limit" {
   default     = 10
 }
 
-variable "gitlab_project_path" {
-  description = "GitLab project path for OIDC subject claim (e.g., group/project)"
+variable "admin_role_arn" {
+  description = "IAM role ARN to grant cluster-admin access via EKS access entry (eksadmin)"
+  type        = string
+}
+
+variable "ci_role_arn" {
+  description = "IAM role ARN for GitLab CI OIDC — output from 01-bootstrap"
   type        = string
 }
 

@@ -97,8 +97,8 @@ resource "aws_iam_role_policy" "gitlab_ci_terraform" {
           "s3:GetBucketLocation",
         ]
         Resource = [
-          "arn:aws:s3:::${coalesce(var.tfstate_bucket, "${var.project_name}-tfstate")}",
-          "arn:aws:s3:::${coalesce(var.tfstate_bucket, "${var.project_name}-tfstate")}/*",
+          "arn:aws:s3:::${var.project_name}-tfstate",
+          "arn:aws:s3:::${var.project_name}-tfstate/*",
         ]
       },
       {

@@ -44,7 +44,8 @@ resource "aws_security_group" "cluster" {
   vpc_id      = var.vpc_id
 
   tags = merge(var.tags, {
-    Name = "${var.project_name}-eks-cluster-sg"
+    Name                     = "${var.project_name}-eks-cluster-sg"
+    "karpenter.sh/discovery" = var.cluster_name
   })
 
   lifecycle {
@@ -171,12 +172,6 @@ resource "aws_eks_node_group" "system" {
     role = "system"
   }
 
-  taint {
-    key    = "CriticalAddonsOnly"
-    value  = "true"
-    effect = "NO_SCHEDULE"
-  }
-
   tags = merge(var.tags, {
     Name = "${var.project_name}-system-node"
   })
@@ -187,6 +182,54 @@ resource "aws_eks_node_group" "system" {
     aws_iam_role_policy_attachment.node_ecr,
     aws_iam_role_policy_attachment.node_ssm,
   ]
+}
+
+# -----------------------------------------------------------------------------
+# EKS Access Entry — eksadmin role gets cluster-admin
+# Allows `aws eks update-kubeconfig --role-arn <admin_role_arn>` to work
+# -----------------------------------------------------------------------------
+resource "aws_eks_access_entry" "admin" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = var.admin_role_arn
+  type          = "STANDARD"
+
+  tags = var.tags
+}
+
+resource "aws_eks_access_policy_association" "admin" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = var.admin_role_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+  access_scope {
+    type = "cluster"
+  }
+
+  depends_on = [aws_eks_access_entry.admin]
+}
+
+# -----------------------------------------------------------------------------
+# EKS Access Entry — GitLab CI role gets cluster-admin
+# Required for Terraform helm provider to run during apply/destroy in CI
+# -----------------------------------------------------------------------------
+resource "aws_eks_access_entry" "ci" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = var.ci_role_arn
+  type          = "STANDARD"
+
+  tags = var.tags
+}
+
+resource "aws_eks_access_policy_association" "ci" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = var.ci_role_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+  access_scope {
+    type = "cluster"
+  }
+
+  depends_on = [aws_eks_access_entry.ci]
 }
 
 # -----------------------------------------------------------------------------

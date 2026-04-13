@@ -52,6 +52,16 @@ variable "system_node_max_size" {
   default     = 3
 }
 
+variable "admin_role_arn" {
+  description = "IAM role ARN to grant cluster-admin access via EKS access entry (e.g. eksadmin role)"
+  type        = string
+}
+
+variable "ci_role_arn" {
+  description = "IAM role ARN for GitLab CI — needs cluster-admin to run helm during apply/destroy"
+  type        = string
+}
+
 variable "tags" {
   description = "Common tags for all resources"
   type        = map(string)

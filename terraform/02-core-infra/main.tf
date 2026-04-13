@@ -18,6 +18,10 @@ provider "aws" {
   }
 }
 
+data "aws_ecr_authorization_token" "token" {
+  registry_id = var.ecr_account_id
+}
+
 provider "kubernetes" {
   host                   = module.eks.cluster_endpoint
   cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority)
@@ -30,16 +34,24 @@ provider "kubernetes" {
 }
 
 provider "helm" {
-  kubernetes {
+  kubernetes = {
     host                   = module.eks.cluster_endpoint
     cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority)
 
-    exec {
+    exec = {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
       args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.region]
     }
   }
+
+  registries = [
+    {
+      url      = "oci://${var.ecr_account_id}.dkr.ecr.eu-west-1.amazonaws.com"
+      username = data.aws_ecr_authorization_token.token.user_name
+      password = data.aws_ecr_authorization_token.token.password
+    }
+  ]
 }
 
 provider "kubectl" {
@@ -97,6 +109,9 @@ module "eks" {
   system_node_min_size      = var.system_node_min_size
   system_node_max_size      = var.system_node_max_size
 
+  admin_role_arn = var.admin_role_arn
+  ci_role_arn    = var.ci_role_arn
+
   tags = local.common_tags
 }
 
@@ -119,25 +134,12 @@ module "karpenter" {
 }
 
 # -----------------------------------------------------------------------------
-# GitLab OIDC (CI/CD authentication)
-# -----------------------------------------------------------------------------
-module "gitlab_oidc" {
-  source = "../modules/gitlab-oidc"
-
-  project_name        = var.project_name
-  region              = var.region
-  gitlab_project_path = var.gitlab_project_path
-
-  tags = local.common_tags
-}
-
-# -----------------------------------------------------------------------------
 # ArgoCD — único helm_release gestionado por Terraform
 # Bootstrapea todo el stack de plataforma via App of Apps
 # -----------------------------------------------------------------------------
 resource "helm_release" "argocd" {
   name             = "argocd"
-  namespace        = "argocd"
+  namespace        = "argo"
   create_namespace = true
   repository       = "https://argoproj.github.io/argo-helm"
   chart            = "argo-cd"
@@ -163,34 +165,20 @@ resource "helm_release" "argocd" {
   depends_on = [module.eks]
 }
 
-# ArgoCD App of Apps — apunta a gitops/platform/ en el repo
-resource "kubectl_manifest" "argocd_app_of_apps" {
-  yaml_body = yamlencode({
-    apiVersion = "argoproj.io/v1alpha1"
-    kind       = "Application"
-    metadata = {
-      name      = "platform"
-      namespace = "argocd"
+# ArgoCD App of Apps — desplegado via chart local
+resource "helm_release" "argocd_app_of_apps" {
+  name             = "platform-bootstrap"
+  namespace        = "argo"
+  create_namespace = false
+  chart            = "${path.module}/../../charts/platform-bootstrap/argo-apps"
+  wait             = false
+
+  set = [
+    {
+      name  = "application.repoURL"
+      value = var.gitops_repo_url
     }
-    spec = {
-      project = "default"
-      source = {
-        repoURL        = var.gitops_repo_url
-        targetRevision = "HEAD"
-        path           = "gitops/platform"
-      }
-      destination = {
-        server    = "https://kubernetes.default.svc"
-        namespace = "argocd"
-      }
-      syncPolicy = {
-        automated = {
-          prune    = true
-          selfHeal = true
-        }
-      }
-    }
-  })
+  ]
 
   depends_on = [helm_release.argocd]
 }

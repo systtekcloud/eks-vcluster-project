@@ -71,7 +71,7 @@ kubectl get nodes
 # Expected: 2 nodes, STATUS=Ready, ROLES=<none>
 
 # Verify ArgoCD is running
-kubectl get pods -n argocd
+kubectl get pods -n argo
 # Expected: argocd-server, argocd-repo-server, argocd-application-controller Running
 ```
 
@@ -98,10 +98,10 @@ ArgoCD syncs all platform components automatically. Track progress:
 
 ```bash
 # Port-forward ArgoCD UI
-kubectl port-forward svc/argocd-server -n argocd 8080:443 &
+kubectl port-forward svc/argocd-server -n argo 8080:443 &
 
 # Get admin password
-kubectl -n argocd get secret argocd-initial-admin-secret \
+kubectl -n argo get secret argocd-initial-admin-secret \
   -o jsonpath="{.data.password}" | base64 -d && echo
 
 # Open in browser
@@ -122,7 +122,7 @@ Total platform ready: ~20-25 min after terraform completes.
 
 ```bash
 # Check all ArgoCD apps are Synced + Healthy
-kubectl get applications -n argocd
+kubectl get applications -n argo
 
 # Check vClusters are running
 kubectl get pods -n vcluster-dev
@@ -162,7 +162,7 @@ terraform destroy
 | Symptom | Command | Likely cause |
 |---|---|---|
 | `No valid credential sources` | Check `aws_profile` in tfvars | Wrong profile or expired credentials |
-| ArgoCD app stuck `OutOfSync` | `kubectl describe application <name> -n argocd` | Repo not reachable or YAML error |
+| ArgoCD app stuck `OutOfSync` | `kubectl describe application <name> -n argo` | Repo not reachable or YAML error |
 | Vault pod not starting | `kubectl describe pod vault-0 -n vault` | PVC pending — check StorageClass |
 | vCluster pods `Pending` | `kubectl get nodeclaim -A` | Karpenter provisioning nodes, wait 60s |
 | Keycloak crashloop | `kubectl logs -n keycloak deploy/keycloak` | Vault secret not seeded — run Step 4 |

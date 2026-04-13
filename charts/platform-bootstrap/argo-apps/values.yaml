@@ -1,0 +1,17 @@
+application:
+  workspace: platform
+  repoURL: https://gitlab.com/eks-vcluster-platform/eks-vcluster.git
+  targetRevision: HEAD
+  path: gitops/platform
+  namespace: argo
+  appProjectname: platform
+
+appProject:
+  name: platform
+  description: Platform components managed by ArgoCD
+  sourceRepos:
+    - https://gitlab.com/eks-vcluster-platform/eks-vcluster.git
+  destinations:
+    - name: in-cluster
+      namespace: "*"
+      server: https://kubernetes.default.svc

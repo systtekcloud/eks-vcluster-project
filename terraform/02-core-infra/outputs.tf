@@ -15,8 +15,8 @@ output "cluster_certificate_authority" {
 }
 
 output "kubeconfig_command" {
-  description = "Command to configure kubectl"
-  value       = "aws eks update-kubeconfig --region ${var.region} --name ${module.eks.cluster_name}"
+  description = "Command to configure kubectl assuming the eksadmin role"
+  value       = "aws eks update-kubeconfig --region ${var.region} --name ${module.eks.cluster_name} --role-arn ${var.admin_role_arn} --profile devops"
 }
 
 output "vpc_id" {
@@ -29,12 +29,7 @@ output "karpenter_controller_role_arn" {
   value       = module.karpenter.controller_role_arn
 }
 
-output "gitlab_ci_role_arn" {
-  description = "ARN of the GitLab CI/CD IAM role"
-  value       = module.gitlab_oidc.role_arn
-}
-
 output "argocd_namespace" {
   description = "Namespace where ArgoCD is installed"
-  value       = "argocd"
+  value       = "argo"
 }
