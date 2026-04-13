@@ -202,6 +202,34 @@ resource "aws_iam_role_policy" "gitlab_ci_terraform" {
         ]
         Resource = "arn:aws:ssm:${var.region}::parameter/aws/service/*"
       },
+      {
+        Sid    = "ECRAuth"
+        Effect = "Allow"
+        Action = [
+          "ecr:GetAuthorizationToken",
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "ECRReadWrite"
+        Effect = "Allow"
+        Action = [
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:BatchGetImage",
+          "ecr:PutImage",
+          "ecr:InitiateLayerUpload",
+          "ecr:UploadLayerPart",
+          "ecr:CompleteLayerUpload",
+          "ecr:DescribeRepositories",
+          "ecr:CreateRepository",
+          "ecr:DeleteRepository",
+          "ecr:ListImages",
+          "ecr:DescribeImages",
+          "ecr:TagResource",
+        ]
+        Resource = "arn:aws:ecr:${var.region}:*:repository/*"
+      },
     ]
   })
 }
