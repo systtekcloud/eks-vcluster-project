@@ -51,9 +51,11 @@ Creates VPC, EKS cluster, Karpenter, and bootstraps ArgoCD.
 
 ```bash
 cd ../02-core-infra
-terraform init
+terraform init -backend-config="profile=devops"
 terraform apply -var-file="environments/dev.tfvars"
 ```
+
+> The `profile` is passed at `init` time because the S3 backend is static and cannot read Terraform variables. In CI, authentication is handled via OIDC environment variables so no profile is needed.
 
 Expected time: ~15 min. When complete:
 
