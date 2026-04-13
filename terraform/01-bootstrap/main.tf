@@ -32,5 +32,6 @@ module "gitlab_oidc" {
   region              = var.region
   gitlab_url          = var.gitlab_url
   gitlab_project_path = var.gitlab_project_path
+  tfstate_bucket      = var.tfstate_bucket
   tags                = local.common_tags
 }

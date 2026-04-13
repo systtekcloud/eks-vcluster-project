@@ -44,3 +44,8 @@ variable "gitlab_project_path" {
   description = "GitLab project path (e.g., group/project) for OIDC subject claim"
   type        = string
 }
+
+variable "tfstate_bucket" {
+  description = "S3 bucket name used for Terraform state (grants CI role access)"
+  type        = string
+}

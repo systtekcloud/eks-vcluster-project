@@ -19,6 +19,12 @@ variable "gitlab_project_path" {
   type        = string
 }
 
+variable "tfstate_bucket" {
+  description = "S3 bucket name used for Terraform state (grants CI role access)"
+  type        = string
+  default     = null
+}
+
 variable "tags" {
   description = "Common tags for all resources"
   type        = map(string)

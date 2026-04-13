@@ -1,6 +1,6 @@
 terraform {
   backend "s3" {
-    bucket       = "eks-monitoring-cluster-tfstate"
+    bucket       = "eks-vcluster-platform-tfstate"
     key          = "core-infra/terraform.tfstate"
     region       = "eu-west-1"
     encrypt      = true
