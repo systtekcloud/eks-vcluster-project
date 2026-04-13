@@ -1,5 +1,7 @@
 # =============================================================================
 # Helm Jobs
+# ArgoCD manages all platform workloads — no helm:deploy here.
+# This job only lints the umbrella chart template for apps.
 # =============================================================================
 
 helm:lint:
@@ -8,45 +10,22 @@ helm:lint:
     name: alpine/helm:3.16
     entrypoint: [""]
   script:
-    - cd $HELM_DIR
-    - helm dependency build
-    - helm lint .
-    - helm template test . --debug > /dev/null
+    - helm dependency update charts/app-umbrella/
+    - helm lint charts/app-umbrella/
+    - helm template test-render charts/app-umbrella/
+        --set app.image.repository=nginx
+        --set namespace=test
+        > /dev/null
   rules:
     - if: $CI_MERGE_REQUEST_IID
+      changes:
+        - charts/**/*
     - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - charts/**/*
     - if: $CI_COMMIT_BRANCH == "pre"
+      changes:
+        - charts/**/*
     - if: $CI_COMMIT_BRANCH == "dev"
-
-helm:deploy:
-  stage: deploy-monitoring
-  image:
-    name: alpine/helm:3.16
-    entrypoint: [""]
-  extends: .aws_oidc_auth
-  script:
-    # Configure kubeconfig
-    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-${DEPLOY_ENV}
-    # Deploy monitoring stack
-    - cd $HELM_DIR
-    - helm dependency build
-    - |
-      helm upgrade --install monitoring . \
-        --namespace monitoring \
-        --create-namespace \
-        --values values.yaml \
-        --values values-${DEPLOY_ENV}.yaml \
-        --wait \
-        --timeout 10m
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      when: manual
-    - if: $CI_COMMIT_BRANCH == "pre"
-      when: manual
-    - if: $CI_COMMIT_BRANCH == "dev"
-      when: manual
-  needs:
-    - terraform:apply
-  environment:
-    name: $DEPLOY_ENV
-    action: start
+      changes:
+        - charts/**/*

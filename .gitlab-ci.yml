@@ -1,6 +1,12 @@
 # =============================================================================
-# GitLab CI/CD Pipeline — EKS Monitoring
+# GitLab CI/CD Pipeline — EKS Platform
 # Authentication via OIDC federation (no static AWS credentials)
+#
+# Flow:
+#   validate → plan → deploy-infra (manual) → verify → destroy (manual)
+#
+# ArgoCD manages all platform workloads after terraform apply.
+# No Helm jobs here — ArgoCD handles that.
 # =============================================================================
 
 workflow:
@@ -20,17 +26,16 @@ stages:
   - validate
   - plan
   - deploy-infra
-  - deploy-monitoring
   - verify
 
 variables:
   TF_DIR: terraform/02-core-infra
-  HELM_DIR: helm/charts/monitoring
+  CLUSTER_NAME: eks-monitoring-cluster
   AWS_DEFAULT_REGION: eu-west-1
   TF_IN_AUTOMATION: "true"
 
 # ---------------------------------------------------------------------------
-# OIDC Authentication — all jobs inherit this
+# OIDC Authentication — all jobs that touch AWS inherit this
 # ---------------------------------------------------------------------------
 .aws_oidc_auth:
   id_tokens:

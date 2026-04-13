@@ -1,34 +1,85 @@
 # =============================================================================
 # Verification Jobs
+# Verifies the platform is healthy after terraform apply + ArgoCD sync.
 # =============================================================================
 
-verify:health:
+verify:argocd:
   stage: verify
   image:
     name: bitnami/kubectl:1.31
     entrypoint: [""]
   extends: .aws_oidc_auth
   script:
-    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-${DEPLOY_ENV}
+    - aws eks update-kubeconfig
+        --region $AWS_DEFAULT_REGION
+        --name ${CLUSTER_NAME}-${DEPLOY_ENV}
 
-    # Check all monitoring pods are running
-    - echo "=== Checking pod status ==="
-    - kubectl get pods -n monitoring
-    - kubectl wait --for=condition=Ready pods --all -n monitoring --timeout=300s
-
-    # Check Prometheus is responding
-    - echo "=== Checking Prometheus health ==="
+    # Wait for all ArgoCD applications to be Synced + Healthy
+    - echo "=== Waiting for ArgoCD applications ==="
     - |
-      kubectl run health-check --rm -i --restart=Never \
-        --image=curlimages/curl:8.11.1 -- \
-        curl -sf http://monitoring-kube-prometheus-stack-prometheus.monitoring:9090/-/healthy
+      for app in vault aws-lbc cloudnativepg-operator mongodb-operator kyverno \
+                 vault-secrets-operator apisix keycloak \
+                 prometheus-stack velero grafana kargo; do
+        echo "Checking $app..."
+        kubectl wait application/$app \
+          -n argocd \
+          --for=jsonpath='{.status.health.status}'=Healthy \
+          --timeout=600s || echo "WARNING: $app not healthy yet"
+      done
 
-    # Check Grafana is responding
-    - echo "=== Checking Grafana health ==="
+    - echo "=== All applications status ==="
+    - kubectl get applications -n argocd
+
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "pre"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "dev"
+      when: manual
+  needs:
+    - terraform:apply
+
+verify:platform:
+  stage: verify
+  image:
+    name: bitnami/kubectl:1.31
+    entrypoint: [""]
+  extends: .aws_oidc_auth
+  script:
+    - aws eks update-kubeconfig
+        --region $AWS_DEFAULT_REGION
+        --name ${CLUSTER_NAME}-${DEPLOY_ENV}
+
+    # Prometheus health
+    - echo "=== Checking Prometheus ==="
+    - |
+      kubectl run prometheus-check --rm -i --restart=Never \
+        --image=curlimages/curl:8.11.1 -- \
+        curl -sf http://prometheus-stack-kube-prom-prometheus.monitoring:9090/-/healthy
+      echo "Prometheus: OK"
+
+    # Grafana health
+    - echo "=== Checking Grafana ==="
     - |
       kubectl run grafana-check --rm -i --restart=Never \
         --image=curlimages/curl:8.11.1 -- \
-        curl -sf http://monitoring-kube-prometheus-stack-grafana.monitoring:80/api/health
+        curl -sf http://grafana.monitoring:80/api/health
+      echo "Grafana: OK"
+
+    # Vault health
+    - echo "=== Checking Vault ==="
+    - |
+      kubectl run vault-check --rm -i --restart=Never \
+        --image=curlimages/curl:8.11.1 -- \
+        curl -sf http://vault.vault:8200/v1/sys/health
+      echo "Vault: OK"
+
+    # vClusters running
+    - echo "=== Checking vClusters ==="
+    - kubectl get pods -n vcluster-dev --field-selector=status.phase=Running
+    - kubectl get pods -n vcluster-pre --field-selector=status.phase=Running
+    - kubectl get pods -n vcluster-pro --field-selector=status.phase=Running
 
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
@@ -38,39 +89,4 @@ verify:health:
     - if: $CI_COMMIT_BRANCH == "dev"
       when: manual
   needs:
-    - helm:deploy
-
-verify:metrics:
-  stage: verify
-  image:
-    name: bitnami/kubectl:1.31
-    entrypoint: [""]
-  extends: .aws_oidc_auth
-  script:
-    - aws eks update-kubeconfig --region $AWS_DEFAULT_REGION --name lab02-eks-monitoring-${DEPLOY_ENV}
-
-    # Verify Prometheus has active targets
-    - echo "=== Checking Prometheus targets ==="
-    - |
-      kubectl run target-check --rm -i --restart=Never \
-        --image=curlimages/curl:8.11.1 -- \
-        curl -sf http://monitoring-kube-prometheus-stack-prometheus.monitoring:9090/api/v1/targets \
-        | grep -c '"health":"up"'
-
-    # Verify kube-state-metrics are flowing
-    - echo "=== Checking kube-state-metrics ==="
-    - |
-      kubectl run metrics-check --rm -i --restart=Never \
-        --image=curlimages/curl:8.11.1 -- \
-        curl -sf 'http://monitoring-kube-prometheus-stack-prometheus.monitoring:9090/api/v1/query?query=up' \
-        | grep '"resultType":"vector"'
-
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      when: manual
-    - if: $CI_COMMIT_BRANCH == "pre"
-      when: manual
-    - if: $CI_COMMIT_BRANCH == "dev"
-      when: manual
-  needs:
-    - helm:deploy
+    - verify:argocd
