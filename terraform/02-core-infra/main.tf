@@ -177,6 +177,10 @@ resource "helm_release" "argocd_app_of_apps" {
     {
       name  = "application.repoURL"
       value = var.gitops_repo_url
+    },
+    {
+      name  = "application.targetRevision"
+      value = var.gitops_target_revision
     }
   ]
 

@@ -107,3 +107,9 @@ variable "gitops_repo_url" {
   description = "Git repository URL that ArgoCD will sync (this repo)"
   type        = string
 }
+
+variable "gitops_target_revision" {
+  description = "Git branch or tag that ArgoCD will track (dev/pre/main per environment)"
+  type        = string
+  default     = "HEAD"
+}

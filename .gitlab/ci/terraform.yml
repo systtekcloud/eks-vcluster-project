@@ -1,6 +1,7 @@
 # =============================================================================
 # Terraform Jobs
-# No workspaces — each environment has its own tfvars file.
+# One workspace per environment (dev/pre/pro) — state is isolated per env.
+# Workspace is selected/created after init in every job.
 # =============================================================================
 
 terraform:validate:
@@ -12,6 +13,7 @@ terraform:validate:
   script:
     - cd $TF_DIR
     - terraform init -backend=false
+    - terraform workspace select $DEPLOY_ENV 2>/dev/null || terraform workspace new $DEPLOY_ENV
     - terraform fmt -check -recursive
     - terraform validate
   rules:
@@ -29,6 +31,7 @@ terraform:plan:
   script:
     - cd $TF_DIR
     - terraform init -backend-config="region=${AWS_DEFAULT_REGION}"
+    - terraform workspace select $DEPLOY_ENV 2>/dev/null || terraform workspace new $DEPLOY_ENV
     - terraform plan
         -var-file="environments/${DEPLOY_ENV}.tfvars"
         -out=tfplan
@@ -54,6 +57,7 @@ terraform:apply:
   script:
     - cd $TF_DIR
     - terraform init -backend-config="region=${AWS_DEFAULT_REGION}"
+    - terraform workspace select $DEPLOY_ENV 2>/dev/null || terraform workspace new $DEPLOY_ENV
     - terraform apply -auto-approve -input=false tfplan
   dependencies:
     - terraform:plan
@@ -77,6 +81,7 @@ terraform:destroy:
   script:
     - cd $TF_DIR
     - terraform init -backend-config="region=${AWS_DEFAULT_REGION}"
+    - terraform workspace select $DEPLOY_ENV 2>/dev/null || terraform workspace new $DEPLOY_ENV
     - terraform destroy
         -auto-approve
         -var-file="environments/${DEPLOY_ENV}.tfvars"
