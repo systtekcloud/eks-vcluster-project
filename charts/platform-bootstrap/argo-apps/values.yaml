@@ -2,7 +2,7 @@ application:
   workspace: platform
   repoURL: https://gitlab.com/eks-vcluster-platform/eks-vcluster.git
   targetRevision: HEAD
-  path: gitops/platform
+  path: gitops/platform/components
   namespace: argo
   appProjectname: platform
 

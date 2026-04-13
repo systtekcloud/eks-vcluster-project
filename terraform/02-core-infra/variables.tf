@@ -113,3 +113,14 @@ variable "gitops_target_revision" {
   type        = string
   default     = "HEAD"
 }
+
+variable "gitops_repo_username" {
+  description = "GitLab deploy token username for ArgoCD repo access"
+  type        = string
+}
+
+variable "gitops_repo_token" {
+  description = "GitLab deploy token or PAT for ArgoCD repo access"
+  type        = string
+  sensitive   = true
+}

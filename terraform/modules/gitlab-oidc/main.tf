@@ -177,7 +177,7 @@ resource "aws_iam_role_policy" "gitlab_ci_terraform" {
         Action = [
           "sqs:*",
         ]
-        Resource = "arn:aws:sqs:${var.region}:*:${var.project_name}-*"
+        Resource = "arn:aws:sqs:${var.region}:*:*"
       },
       {
         Sid    = "EventBridge"
@@ -192,7 +192,7 @@ resource "aws_iam_role_policy" "gitlab_ci_terraform" {
           "events:ListTagsForResource",
           "events:TagResource",
         ]
-        Resource = "arn:aws:events:${var.region}:*:rule/${var.project_name}-*"
+        Resource = "arn:aws:events:${var.region}:*:rule/*"
       },
       {
         Sid    = "SSMParameters"

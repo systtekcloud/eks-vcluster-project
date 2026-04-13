@@ -8,6 +8,8 @@ spec:
     repoURL: {{ .Values.application.repoURL }}
     targetRevision: {{ .Values.application.targetRevision }}
     path: {{ .Values.application.path | quote }}
+    directory:
+      recurse: true
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: {{ .Values.application.namespace }}

@@ -9,7 +9,7 @@ spec:
   project: platform
   source:
     repoURL: https://gitlab.com/eks-vcluster-platform/eks-vcluster.git
-    targetRevision: HEAD
+    targetRevision: dev
     path: charts/platform-bootstrap/karpenter-apps
     helm:
       values: |
