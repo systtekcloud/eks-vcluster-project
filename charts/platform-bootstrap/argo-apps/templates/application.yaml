@@ -10,6 +10,7 @@ spec:
     path: {{ .Values.application.path | quote }}
     directory:
       recurse: true
+      include: {{ .Values.application.directoryInclude | quote }}
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: {{ .Values.application.namespace }}
