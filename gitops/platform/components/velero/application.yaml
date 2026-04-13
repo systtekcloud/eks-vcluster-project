@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: https://vmware-tanzu.github.io/helm-charts
     chart: velero
-    targetRevision: 7.2.1
+    targetRevision: 12.0.0
     helm:
       values: |
         provider: aws
@@ -32,7 +32,7 @@ spec:
               eks.amazonaws.com/role-arn: ""   # Populate con IRSA ARN via Terraform output
         initContainers:
           - name: velero-plugin-for-aws
-            image: velero/velero-plugin-for-aws:v1.10.0
+            image: velero/velero-plugin-for-aws:v1.13.0
             volumeMounts:
               - mountPath: /target
                 name: plugins

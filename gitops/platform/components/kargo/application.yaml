@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: https://charts.kargo.io
     chart: kargo
-    targetRevision: 1.1.0
+    targetRevision: 1.9.5
     helm:
       values: |
         api:

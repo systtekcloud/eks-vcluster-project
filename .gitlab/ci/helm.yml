@@ -7,8 +7,10 @@
 helm:lint:
   stage: validate
   image:
-    name: alpine/helm:3.16
+    name: alpine/helm:3.17
     entrypoint: [""]
+  tags:
+    - helm
   script:
     - helm dependency update charts/app-umbrella/
     - helm lint charts/app-umbrella/

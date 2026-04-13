@@ -6,7 +6,7 @@
 verify:argocd:
   stage: verify
   image:
-    name: bitnami/kubectl:1.31
+    name: bitnami/kubectl:1.32
     entrypoint: [""]
   extends: .aws_oidc_auth
   script:
@@ -43,7 +43,7 @@ verify:argocd:
 verify:platform:
   stage: verify
   image:
-    name: bitnami/kubectl:1.31
+    name: bitnami/kubectl:1.32
     entrypoint: [""]
   extends: .aws_oidc_auth
   script:

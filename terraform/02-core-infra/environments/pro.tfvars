@@ -1,4 +1,5 @@
 environment     = "pro"
+project_name    = "eks-vcluster"
 cluster_version = "1.34"
 vpc_cidr        = "10.2.0.0/16"
 
@@ -11,5 +12,5 @@ karpenter_nodepool_cpu_limit = 50
 
 gitlab_project_path = "eks-vcluster-platform/eks-vcluster"
 
-argocd_version  = "7.7.0"
+argocd_version  = "9.5.0"
 gitops_repo_url = "https://gitlab.com/eks-vcluster-platform/eks-vcluster.git"

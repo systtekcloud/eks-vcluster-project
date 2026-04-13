@@ -6,7 +6,7 @@
 terraform:validate:
   stage: validate
   image:
-    name: hashicorp/terraform:1.10
+    name: hashicorp/terraform:1.14
     entrypoint: [""]
   extends: .aws_oidc_auth
   script:
@@ -23,7 +23,7 @@ terraform:validate:
 terraform:plan:
   stage: plan
   image:
-    name: hashicorp/terraform:1.10
+    name: hashicorp/terraform:1.14
     entrypoint: [""]
   extends: .aws_oidc_auth
   script:
@@ -48,7 +48,7 @@ terraform:plan:
 terraform:apply:
   stage: deploy-infra
   image:
-    name: hashicorp/terraform:1.10
+    name: hashicorp/terraform:1.14
     entrypoint: [""]
   extends: .aws_oidc_auth
   script:
@@ -71,7 +71,7 @@ terraform:apply:
 terraform:destroy:
   stage: deploy-infra
   image:
-    name: hashicorp/terraform:1.10
+    name: hashicorp/terraform:1.14
     entrypoint: [""]
   extends: .aws_oidc_auth
   script:

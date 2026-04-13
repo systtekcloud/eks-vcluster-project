@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: https://aws.github.io/eks-charts
     chart: aws-load-balancer-controller
-    targetRevision: 1.8.1
+    targetRevision: 3.2.1
     helm:
       values: |
         clusterName: eks-monitoring-cluster-dev

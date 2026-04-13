@@ -38,6 +38,9 @@ variables:
 # OIDC Authentication — all jobs that touch AWS inherit this
 # ---------------------------------------------------------------------------
 .aws_oidc_auth:
+  tags:
+    - terraform
+    - aws
   id_tokens:
     GITLAB_OIDC_TOKEN:
       aud: https://gitlab.com
