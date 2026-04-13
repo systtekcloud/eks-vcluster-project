@@ -1,94 +1,168 @@
 # Architecture
 
-## Network Architecture
+## Design Decisions
+
+| Decision | Choice | Reason |
+|---|---|---|
+| GitOps engine | ArgoCD | UI, ApplicationSets, mature ecosystem |
+| Terraform boundary | AWS resources only | Terraform = infra, ArgoCD = workloads |
+| Multi-environment | vCluster (dev/pre/pro) | Isolated control planes, single host cluster cost |
+| Platform placement | Host cluster | Learn once, reuse across vClusters |
+| Apps placement | Inside vClusters | Env isolation where it matters |
+| Promotion pipeline | Kargo | GitOps-native dev → pre → pro |
+| PostgreSQL operator | CloudNativePG | CNCF project, actively maintained |
+| MongoDB operator | MongoDB Community | Standard operator |
+| Secrets pattern | Vault Secrets Operator (Pattern B) | Apps see native K8s Secrets, no Vault SDK coupling |
+| Ingress | APISIX + AWS LBC | API Gateway capabilities, AWS-native NLB provisioning |
+| Auth | Keycloak | SSO for Grafana, extensible to APISIX OIDC |
+| Cloud resources | Crossplane | Provision AWS resources (RDS, S3) from K8s CRDs |
+| Policy | Kyverno | Namespace isolation, pod security enforcement |
+| Backup | Velero + S3 | Standard for K8s workload backup |
+
+## Layer Diagram
 
 ```
-┌───────────────────────────── VPC 10.0.0.0/16 ─────────────────────────────┐
-│                                                                            │
-│  ┌─── Public Subnets ───┐       ┌─── Private Subnets ───────────────────┐ │
-│  │                       │       │                                       │ │
-│  │  10.0.1.0/24  (AZ-a)  │       │  10.0.11.0/24  (AZ-a)                │ │
-│  │  10.0.2.0/24  (AZ-b)  │       │  10.0.12.0/24  (AZ-b)                │ │
-│  │  10.0.3.0/24  (AZ-c)  │       │  10.0.13.0/24  (AZ-c)                │ │
-│  │                       │       │                                       │ │
-│  │  ┌─────┐   ┌─────┐   │       │  ┌──────────┐   ┌──────────────────┐  │ │
-│  │  │ IGW │   │ NAT │───│───────│─▶│ System   │   │ Karpenter Nodes  │  │ │
-│  │  └──┬──┘   └─────┘   │       │  │ Nodes    │   │ (auto-scaled)    │  │ │
-│  │     │                 │       │  └──────────┘   └──────────────────┘  │ │
-│  └─────│─────────────────┘       └───────────────────────────────────────┘ │
-│        │                                                                   │
-│     Internet                                                               │
-└────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│  AWS Account (eu-west-1)                                         │
+│                                                                  │
+│  S3: eks-monitoring-cluster-tfstate  (Terraform state)          │
+│  S3: eks-monitoring-cluster-velero   (Backup storage)           │
+│  IAM: GitLab OIDC Provider + tfadmin Role                       │
+│                                                                  │
+│  ┌────────────────────────────────────────────────────────────┐ │
+│  │  VPC 10.0.0.0/16                                           │ │
+│  │  Public:  10.0.1-3.0/24  (NAT GW, LB)                     │ │
+│  │  Private: 10.0.11-13.0/24 (EKS nodes)                     │ │
+│  │                                                            │ │
+│  │  ┌──────────────────────────────────────────────────────┐ │ │
+│  │  │  EKS Host Cluster (eks-monitoring-cluster-dev)        │ │ │
+│  │  │                                                       │ │ │
+│  │  │  System nodes (2x t3.medium, ON_DEMAND)               │ │ │
+│  │  │  Karpenter nodes (Spot-first, auto-provisioned)       │ │ │
+│  │  │                                                       │ │ │
+│  │  │  ┌─────────────────────────────────────────────────┐ │ │ │
+│  │  │  │  kube-system                                     │ │ │ │
+│  │  │  │  Karpenter · AWS LBC · CoreDNS                   │ │ │ │
+│  │  │  └─────────────────────────────────────────────────┘ │ │ │
+│  │  │  ┌─────────────────────────────────────────────────┐ │ │ │
+│  │  │  │  argocd                                          │ │ │ │
+│  │  │  │  ArgoCD (App of Apps) · Kargo                    │ │ │ │
+│  │  │  └─────────────────────────────────────────────────┘ │ │ │
+│  │  │  ┌─────────────────────────────────────────────────┐ │ │ │
+│  │  │  │  Platform namespaces (managed by ArgoCD)         │ │ │ │
+│  │  │  │                                                  │ │ │ │
+│  │  │  │  vault          · vault-secrets-operator         │ │ │ │
+│  │  │  │  monitoring     · grafana                        │ │ │ │
+│  │  │  │  keycloak       · apisix                         │ │ │ │
+│  │  │  │  velero         · crossplane-system              │ │ │ │
+│  │  │  │  cnpg-system    · mongodb-operator               │ │ │ │
+│  │  │  │  kyverno        · vcluster-platform              │ │ │ │
+│  │  │  └─────────────────────────────────────────────────┘ │ │ │
+│  │  │  ┌───────────┐ ┌───────────┐ ┌───────────┐          │ │ │
+│  │  │  │vcluster-dev│ │vcluster-pre│ │vcluster-pro│         │ │ │
+│  │  │  │ app-a ns   │ │ app-a ns   │ │ app-a ns   │         │ │ │
+│  │  │  │ app-b ns   │ │ app-b ns   │ │ app-b ns   │         │ │ │
+│  │  │  └───────────┘ └───────────┘ └───────────┘          │ │ │
+│  │  └──────────────────────────────────────────────────────┘ │ │
+│  └────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-**Decisions:**
-- **Single NAT Gateway** for demo (cost saving ~$65/month × 2 AZs). Production should use multi-AZ NAT.
-- **3 AZs** for high availability of the EKS control plane.
-- Private subnets tagged with `karpenter.sh/discovery` for auto-detection.
+## Sync-Wave Order
 
-## Compute Architecture
+ArgoCD deploys platform components in waves. Each wave completes before the next starts.
 
 ```
-┌─────────────── EKS Cluster ────────────────────────────┐
-│                                                         │
-│  ┌── Managed Node Group (system) ──┐                    │
-│  │  2× t3.medium                   │                    │
-│  │  Taint: CriticalAddonsOnly      │                    │
-│  │                                  │                    │
-│  │  ┌───────────┐  ┌────────────┐  │                    │
-│  │  │ CoreDNS   │  │ Karpenter  │  │                    │
-│  │  │ kube-proxy│  │ Controller │  │                    │
-│  │  │ vpc-cni   │  │            │  │                    │
-│  │  └───────────┘  └─────┬──────┘  │                    │
-│  └────────────────────────│─────────┘                    │
-│                           │ provisions                   │
-│                           ▼                              │
-│  ┌── Karpenter Nodes (dynamic) ───────────────────────┐ │
-│  │  m5/m6i/c5/c6i  (on-demand + spot)                 │ │
-│  │  Consolidation: WhenEmptyOrUnderutilized           │ │
-│  │  Max: 10 vCPUs                                     │ │
-│  │                                                     │ │
-│  │  ┌────────────┐  ┌─────────┐  ┌───────────────┐   │ │
-│  │  │ Prometheus │  │ Grafana │  │ Sample App    │   │ │
-│  │  │ Alertmgr   │  │         │  │ + Exporter    │   │ │
-│  │  └────────────┘  └─────────┘  └───────────────┘   │ │
-│  └─────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────┘
+Wave 0  Vault
+        └── No dependencies. Must be first — VSO and other components
+            depend on secrets existing in Vault.
+        ⚠️  MANUAL: seed secrets into Vault before wave 1 proceeds.
+            See docs/runbooks/vault-seed.md
+
+Wave 1  AWS LBC · Crossplane · Kyverno · vCluster operator
+        CloudNativePG operator · MongoDB operator
+        └── No inter-dependencies. All can sync in parallel.
+
+Wave 2  Vault Secrets Operator  (← Vault must be ready)
+        APISIX                  (← AWS LBC must be ready)
+        Keycloak                (← CloudNativePG op must be ready)
+
+Wave 3  Prometheus Stack · Velero · vClusters (dev/pre/pro)
+
+Wave 4  Grafana  (← Keycloak + Prometheus must be ready)
+        Kargo    (← ArgoCD must be fully operational)
 ```
 
-**Decisions:**
-- **System nodes** are isolated via `CriticalAddonsOnly` taint — only kube-system and Karpenter run there.
-- **Karpenter** manages all workload nodes dynamically. Consolidation policy reduces idle resources.
-- **No Fargate** — simplifies operations (native DaemonSets, no CoreDNS patching).
+## Secret Flow
 
-## Monitoring Data Flow
+Two types of secrets, different origins:
 
+**Operator-generated secrets** (DB credentials):
 ```
-Targets          Scraping               Storage             Visualization
-────────         ────────               ───────             ─────────────
- Nodes    ─┐
- Pods     ─┤     ┌────────────┐    ┌─────────────┐    ┌──────────────┐
- Services ─┼────▶│ Prometheus │───▶│ PV (gp3)    │───▶│   Grafana    │
- Exporters─┤     │ (scrape    │    │ 50Gi        │    │ (dashboards) │
- kube-SM  ─┘     │  15s-30s)  │    └─────────────┘    └──────────────┘
-                  └─────┬──────┘
-                        │
-                        ▼
-                  ┌────────────┐
-                  │ Alertmgr   │──▶ Slack / Email
-                  └────────────┘
+CloudNativePG Cluster CRD created
+  → operator provisions PostgreSQL
+  → operator creates K8s Secret "myapp-db-app" automatically
+  → app mounts the Secret directly
 ```
 
-## CI/CD Flow
+**External secrets** (API keys, custom passwords):
+```
+Operator manually seeds secret into Vault
+  → VaultStaticSecret CRD (in app umbrella chart)
+  → VSO reads from Vault
+  → VSO creates K8s Secret in app namespace
+  → app mounts the Secret
+```
+
+Apps do not need Vault SDK. They always consume native K8s Secrets.
+
+## Promotion Pipeline
 
 ```
-Developer        GitLab CI/CD          AWS
-────────         ────────────          ───
- push    ──────▶ validate  ──────────▶ terraform fmt/validate
- MR             plan      ──────────▶ terraform plan
- merge   ──────▶ deploy-infra ───────▶ terraform apply (manual)
-                deploy-monitoring ───▶ helm upgrade (manual)
-                verify    ──────────▶ health + metrics checks
+GitLab CI (build + push image)
+  │
+  ▼
+Kargo Warehouse detects new image tag
+  │
+  ▼
+Stage: dev vCluster ──→ automated sync ──→ integration tests
+  │
+  ▼ (tests pass)
+Stage: pre vCluster ──→ automated sync ──→ manual approval gate
+  │
+  ▼ (approved)
+Stage: pro vCluster ──→ automated sync
+```
 
-Authentication: GitLab OIDC Token → AWS STS AssumeRoleWithWebIdentity
+Kargo writes the new image tag back to the ArgoCD Application values. ArgoCD reconciles each vCluster independently.
+
+## Umbrella Chart Feature Flags
+
+Each app activates only the platform integrations it needs:
+
+```yaml
+postgresql:  enabled: true   # CloudNativePG Cluster CRD
+mongodb:     enabled: false
+crossplane:  enabled: false  # AWS RDS / S3 Claim
+vault:       enabled: true   # VaultStaticSecret via VSO
+monitoring:  enabled: true   # PrometheusRule + GrafanaDashboard ConfigMap
+ingress:     enabled: true   # APISIX HTTPRoute
+backup:      enabled: false  # VeleroSchedule
+```
+
+## Repository Evolution
+
+```
+v1 (current)  Monorepo
+              terraform/ + gitops/ + charts/ in one repo
+              Simple for learning, everything visible in one place
+
+v2 (next)     Dual-repo
+              eks-platform-infra  → terraform/ + modules/
+              eks-platform-gitops → gitops/ + charts/ + docs/
+              Realistic enterprise separation of concerns
+
+v3 (advanced) Three repos
+              Infra / Platform / Apps
+              Different teams, different access controls
 ```

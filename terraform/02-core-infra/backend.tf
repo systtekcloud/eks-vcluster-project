@@ -5,6 +5,7 @@ terraform {
     region       = "eu-west-1"
     encrypt      = true
     use_lockfile = true
+    profile      = "devops"
   }
 }
 data "aws_caller_identity" "current" {}
