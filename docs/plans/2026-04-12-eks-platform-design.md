@@ -203,23 +203,32 @@ eks-platform/                        # Monorepo (→ dual-repo en v2)
        └── ConfigMap → gitops/platform/app-of-apps.yaml
 
 3. ArgoCD sync — plataforma (host cluster)
-   ├── Fase 1 — sin dependencias entre sí:
+   ├── Wave 0 — Vault (primero, sin dependencias)
+   │   └── Vault dev mode listo en ~2 min
+   │
+   │   ⚠️  PASO MANUAL: seedear secrets en Vault antes de continuar
+   │       kubectl exec -it vault-0 -n vault -- vault kv put secret/platform/keycloak \
+   │         db_password=<password>
+   │       (ver docs/runbooks/vault-seed.md para lista completa)
+   │
+   ├── Wave 1 — Operators e infra base (sin dependencias entre sí):
    │   ├── AWS LBC           (IRSA → IAM Role)
    │   ├── Crossplane        (IRSA → IAM Role)
    │   ├── Kyverno           (políticas baseline)
    │   ├── vCluster operator
    │   ├── CloudNativePG operator
    │   └── MongoDB operator
-   ├── Fase 2 — dependen de Fase 1:
-   │   ├── APISIX            (depende de AWS LBC)
-   │   ├── Vault             (storage en PVC)
-   │   ├── Keycloak          (depende de CloudNativePG)
+   ├── Wave 2 — dependen de Wave 0/1:
+   │   ├── Vault Secrets Operator  (depende de Vault — wave 0)
+   │   ├── APISIX                  (depende de AWS LBC — wave 1)
+   │   └── Keycloak                (depende de CloudNativePG op — wave 1)
+   ├── Wave 3 — dependen de Wave 2:
+   │   ├── Prometheus Stack
+   │   ├── Velero            (IRSA → S3)
    │   └── vClusters         (dev / pre / pro)
-   └── Fase 3 — dependen de Fase 2:
-       ├── Vault Secrets Operator (depende de Vault)
-       ├── Prometheus Stack
+   └── Wave 4 — dependen de Wave 3:
        ├── Grafana           (depende de Keycloak + Prometheus)
-       └── Velero            (IRSA → S3)
+       └── Kargo
 
 4. ArgoCD sync — apps (dentro de cada vCluster)
    └── Cada app vía su umbrella chart
