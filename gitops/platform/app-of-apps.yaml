@@ -1,3 +1,24 @@
+# =============================================================================
+# Platform App of Apps
+#
+# SYNC-WAVE ORDER:
+#   Wave 0: vault                    ← first, no dependencies
+#   Wave 1: cloudnativepg-operator, mongodb-operator, aws-lbc,
+#            crossplane, kyverno, vcluster-operator
+#   Wave 2: vault-secrets-operator   ← depends on Vault ready
+#            apisix                  ← depends on aws-lbc
+#            keycloak                ← depends on cloudnativepg-operator
+#
+# ⚠️  MANUAL STEP REQUIRED after Wave 0 completes and before Wave 2 syncs:
+#     Seed platform secrets into Vault:
+#       kubectl exec -it vault-0 -n vault -- vault kv put secret/platform/keycloak \
+#         db_password=<password>
+#     See docs/runbooks/vault-seed.md for full list of required secrets.
+#
+#   Wave 3: prometheus-stack, velero, vclusters
+#   Wave 4: grafana                  ← depends on keycloak + prometheus
+#            kargo
+# =============================================================================
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
