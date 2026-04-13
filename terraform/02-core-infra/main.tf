@@ -158,14 +158,6 @@ resource "helm_release" "argocd" {
         params = {
           "server.insecure" = true
         }
-        repositories = {
-          gitlab-repo = {
-            url      = var.gitops_repo_url
-            username = var.gitops_repo_username
-            password = var.gitops_repo_token
-            type     = "git"
-          }
-        }
       }
     })
   ]
