@@ -44,6 +44,7 @@ node_pool:
       memory: 100Gi
     disruption:
       consolidationPolicy: WhenEmptyOrUnderutilized
+      consolidateAfter: 30s
       expireAfter: 24h
 
 ec2_node_class:
@@ -51,3 +52,5 @@ ec2_node_class:
     nodeClassKind: EC2NodeClass
     spec:
       amiFamily: AL2023
+      amiSelectorTerms:
+        - alias: al2023@latest
