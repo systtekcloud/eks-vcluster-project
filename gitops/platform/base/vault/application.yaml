@@ -17,18 +17,34 @@ spec:
       values: |
         server:
           dev:
-            enabled: true          # Dev mode para learning — NO para producción
-            devRootToken: "root"
-          affinity: ""
-          tolerations:
-            - key: "CriticalAddonsOnly"
-              operator: "Exists"
-              effect: "NoSchedule"
+            enabled: false
+          standalone:
+            enabled: true
+            config: |
+              ui = true
+
+              listener "tcp" {
+                tls_disable = 1
+                address = "[::]:8200"
+                cluster_address = "[::]:8201"
+              }
+
+              storage "file" {
+                path = "/vault/data"
+              }
+
+              disable_mlock = true
+          dataStorage:
+            enabled: true
+            size: 2Gi
+            storageClass: ""
+          serviceAccount:
+            create: true
         ui:
           enabled: true
           serviceType: ClusterIP
         injector:
-          enabled: false           # Usamos VSO, no el injector
+          enabled: false
   destination:
     server: https://kubernetes.default.svc
     namespace: vault

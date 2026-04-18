@@ -2,18 +2,18 @@
 # Platform App of Apps
 #
 # SYNC-WAVE ORDER:
-#   Wave 0: vault                    ← first, no dependencies
-#   Wave 1: cloudnativepg-operator, mongodb-operator, aws-lbc,
-#            crossplane, kyverno, vcluster-operator
-#   Wave 2: vault-secrets-operator   ← depends on Vault ready
-#            apisix                  ← depends on aws-lbc
-#            keycloak                ← depends on cloudnativepg-operator
+#   Wave 0: vault                    ← install Vault first
+#   Wave 1: vault-init               ← initialize + unseal Vault
+#           vault-secrets-operator   ← Vault connection + auth controller
+#           cloudnativepg-operator, mongodb-operator, aws-lbc,
+#           crossplane, kyverno, vcluster-operator
+#   Wave 2: apisix                   ← should read admin key from Vault
+#           keycloak                 ← should read DB/admin secrets from Vault
 #
-# ⚠️  MANUAL STEP REQUIRED after Wave 0 completes and before Wave 2 syncs:
-#     Seed platform secrets into Vault:
-#       kubectl exec -it vault-0 -n vault -- vault kv put secret/platform/keycloak \
-#         db_password=<password>
-#     See docs/runbooks/vault-seed.md for full list of required secrets.
+# ⚠️  MANUAL STEP REQUIRED after Wave 1 completes and before Wave 2 syncs:
+#     1. Retrieve the Vault root token from Secret vault-init-keys
+#     2. Enable the KV/auth mounts and seed platform secrets in Vault
+#     See docs/runbooks/vault-bootstrap.md and docs/runbooks/vault-seed.md.
 #
 #   Wave 3: prometheus-stack, velero, vclusters
 #   Wave 4: grafana                  ← depends on keycloak + prometheus
