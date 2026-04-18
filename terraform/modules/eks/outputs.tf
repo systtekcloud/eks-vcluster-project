@@ -32,3 +32,18 @@ output "node_role_arn" {
   description = "ARN of the node group IAM role"
   value       = aws_iam_role.node_group.arn
 }
+
+output "aws_lbc_role_arn" {
+  description = "ARN of the AWS Load Balancer Controller IRSA role"
+  value       = aws_iam_role.aws_lbc.arn
+}
+
+output "ebs_csi_role_arn" {
+  description = "ARN of the EBS CSI driver IRSA role"
+  value       = aws_iam_role.ebs_csi.arn
+}
+
+output "ebs_csi_addon_id" {
+  description = "ID of the EBS CSI driver EKS addon (use as a dependency handle)"
+  value       = aws_eks_addon.ebs_csi.id
+}

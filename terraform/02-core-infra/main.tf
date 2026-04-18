@@ -134,55 +134,41 @@ module "karpenter" {
 }
 
 # -----------------------------------------------------------------------------
-# ArgoCD — único helm_release gestionado por Terraform
+# ArgoCD + App of Apps
 # Bootstrapea todo el stack de plataforma via App of Apps
 # -----------------------------------------------------------------------------
-resource "helm_release" "argocd" {
-  name             = "argocd"
-  namespace        = "argo"
-  create_namespace = true
-  repository       = "https://argoproj.github.io/argo-helm"
-  chart            = "argo-cd"
-  version          = var.argocd_version
-  wait             = true
-  timeout          = 600
+module "argocd" {
+  source = "../modules/argocd"
 
-  values = [
-    yamlencode({
-      server = {
-        service = {
-          type = "ClusterIP"
-        }
-      }
-      configs = {
-        params = {
-          "server.insecure" = true
-        }
-      }
-    })
-  ]
+  argocd_version         = var.argocd_version
+  chart_path             = "${path.module}/../../charts/platform-bootstrap/argo-apps"
+  gitops_repo_url        = var.gitops_repo_url
+  gitops_target_revision = var.gitops_target_revision
 
   depends_on = [module.eks]
 }
 
-# ArgoCD App of Apps — desplegado via chart local
-resource "helm_release" "argocd_app_of_apps" {
-  name             = "platform-bootstrap"
-  namespace        = "argo"
-  create_namespace = false
-  chart            = "${path.module}/../../charts/platform-bootstrap/argo-apps"
-  wait             = false
+moved {
+  from = helm_release.argocd
+  to   = module.argocd.helm_release.argocd
+}
 
-  set = [
-    {
-      name  = "application.repoURL"
-      value = var.gitops_repo_url
-    },
-    {
-      name  = "application.targetRevision"
-      value = var.gitops_target_revision
-    }
-  ]
+moved {
+  from = helm_release.argocd_app_of_apps
+  to   = module.argocd.helm_release.app_of_apps
+}
 
-  depends_on = [helm_release.argocd]
+# -----------------------------------------------------------------------------
+# Cluster Addons — aws-lbc + default gp3 StorageClass
+# Componentes acoplados a AWS (IRSA, VPC, region) gestionados por Terraform
+# El resto de la plataforma vive en gitops/ y es portable a kind.
+# -----------------------------------------------------------------------------
+module "addons" {
+  source = "../modules/addons"
+
+  cluster_name        = module.eks.cluster_name
+  region              = var.region
+  vpc_id              = module.vpc.vpc_id
+  aws_lbc_role_arn    = module.eks.aws_lbc_role_arn
+  ebs_csi_addon_ready = module.eks.ebs_csi_addon_id
 }

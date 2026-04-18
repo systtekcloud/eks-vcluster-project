@@ -31,5 +31,15 @@ output "karpenter_controller_role_arn" {
 
 output "argocd_namespace" {
   description = "Namespace where ArgoCD is installed"
-  value       = "argo"
+  value       = module.argocd.namespace
+}
+
+output "aws_lbc_role_arn" {
+  description = "ARN of the AWS Load Balancer Controller IRSA role"
+  value       = module.eks.aws_lbc_role_arn
+}
+
+output "ebs_csi_role_arn" {
+  description = "ARN of the EBS CSI driver IRSA role"
+  value       = module.eks.ebs_csi_role_arn
 }
