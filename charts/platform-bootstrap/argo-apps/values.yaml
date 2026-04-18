@@ -2,8 +2,8 @@ application:
   workspace: platform
   repoURL: https://gitlab.com/eks-vcluster-platform/eks-vcluster.git
   targetRevision: HEAD
-  path: gitops/platform/components
-  directoryInclude: "{**/application.yaml,**/dev.yaml,**/pre.yaml,**/pro.yaml}"
+  basePath: gitops/platform/base
+  overlayPath: gitops/platform/overlays/eks
   namespace: argo
   appProjectname: platform
 

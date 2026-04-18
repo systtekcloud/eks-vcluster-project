@@ -6,13 +6,19 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  source:
-    repoURL: {{ .Values.application.repoURL }}
-    targetRevision: {{ .Values.application.targetRevision }}
-    path: {{ .Values.application.path | quote }}
-    directory:
-      recurse: true
-      include: {{ .Values.application.directoryInclude | quote }}
+  sources:
+    - repoURL: {{ .Values.application.repoURL }}
+      targetRevision: {{ .Values.application.targetRevision }}
+      path: {{ .Values.application.basePath | quote }}
+      directory:
+        recurse: true
+        include: "*.yaml"
+    - repoURL: {{ .Values.application.repoURL }}
+      targetRevision: {{ .Values.application.targetRevision }}
+      path: {{ .Values.application.overlayPath | quote }}
+      directory:
+        recurse: true
+        include: "*.yaml"
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: {{ .Values.application.namespace }}
