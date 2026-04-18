@@ -15,22 +15,56 @@ spec:
       values: |
         service:
           type: LoadBalancer
+          externalTrafficPolicy: Cluster
           annotations:
             service.beta.kubernetes.io/aws-load-balancer-type: "external"
             service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
             service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+          http:
+            enabled: true
+            servicePort: 80
+            containerPort: 9080
+          tls:
+            servicePort: 443
+          stream:
+            enabled: true
+            tcp: [9100]
+            udp: [9200]
+
+        metrics:
+          serviceMonitor:
+            enabled: false
+
+        apisix:
+          admin:
+            enabled: true
+            enable_admin_ui: true
+            allow:
+              ipList:
+                - 0.0.0.0/0
+            ingress:
+              enabled: false
+          prometheus:
+            enabled: true
+
         ingress-controller:
           enabled: true
           config:
-            apisix:
-              serviceName: apisix-admin
+            kubernetes:
+              ingressClass: apisix
+          apisix:
+            adminService:
               serviceNamespace: apisix
-              servicePort: 9180
-        etcd:
-          enabled: true
-          replicaCount: 1
-        dashboard:
-          enabled: false
+          gatewayProxy:
+            createDefault: true
+            controlPlane:
+              endpoints:
+                - http://apisix-admin.apisix.svc.cluster.local:9180
+              auth:
+                type: AdminKey
+                adminKey:
+                  # TODO: move to VaultStaticSecret once vault is bootstrapped
+                  value: edd1c9f034335f136f87ad84b625c8f1
   destination:
     server: https://kubernetes.default.svc
     namespace: apisix
