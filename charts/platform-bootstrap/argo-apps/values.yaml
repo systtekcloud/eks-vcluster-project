@@ -11,7 +11,7 @@ appProject:
   name: platform
   description: Platform components managed by ArgoCD
   sourceRepos:
-    - https://gitlab.com/eks-vcluster-platform/eks-vcluster.git
+    - "*"
   destinations:
     - name: in-cluster
       namespace: "*"
