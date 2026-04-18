@@ -42,29 +42,34 @@ spec:
             allow:
               ipList:
                 - 0.0.0.0/0
-            ingress:
-              enabled: false
           prometheus:
             enabled: true
 
+        # Subchart etcd — bitnami pinneó una tag que ya no existe.
+        # Apuntamos al repo bitnamilegacy, que conserva las imágenes viejas.
+        etcd:
+          enabled: true
+          replicaCount: 1
+          image:
+            repository: bitnamilegacy/etcd
+
+        dashboard:
+          enabled: false
+
+        # Subchart apisix-ingress-controller — el alias en Chart.yaml es
+        # "ingress-controller" (NO "apisix-ingress-controller").
         ingress-controller:
           enabled: true
           config:
             kubernetes:
               ingressClass: apisix
-          apisix:
-            adminService:
+            apisix:
+              serviceName: apisix-admin
               serviceNamespace: apisix
-          gatewayProxy:
-            createDefault: true
-            controlPlane:
-              endpoints:
-                - http://apisix-admin.apisix.svc.cluster.local:9180
-              auth:
-                type: AdminKey
-                adminKey:
-                  # TODO: move to VaultStaticSecret once vault is bootstrapped
-                  value: edd1c9f034335f136f87ad84b625c8f1
+              servicePort: 9180
+              # adminKey default del chart coincide con el de kind — no se
+              # overridea aquí. TODO: migrar a VaultStaticSecret cuando vault arriba.
+              adminAPIVersion: "v3"
   destination:
     server: https://kubernetes.default.svc
     namespace: apisix
