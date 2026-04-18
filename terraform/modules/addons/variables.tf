@@ -21,7 +21,7 @@ variable "aws_lbc_role_arn" {
 variable "aws_lbc_chart_version" {
   description = "Version of the aws-load-balancer-controller Helm chart"
   type        = string
-  default     = "1.13.0"
+  default     = "3.2.1"
 }
 
 variable "ebs_csi_addon_ready" {

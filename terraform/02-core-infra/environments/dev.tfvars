@@ -18,3 +18,10 @@ ci_role_arn    = "arn:aws:iam::899237616120:role/eks-vcluster-platform-gitlab-ci
 argocd_version         = "9.5.0"
 gitops_repo_url        = "https://gitlab.com/eks-vcluster-platform/eks-vcluster.git"
 gitops_target_revision = "dev"
+
+
+# LBC
+aws_lbc_chart_version = "3.2.1"
+
+# Karpenter
+karpenter_version = "1.11.1"

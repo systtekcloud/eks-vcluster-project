@@ -9,22 +9,28 @@ spec:
   project: platform
   source:
     repoURL: https://charts.apiseven.com
-    chart: apisix-ingress-controller
-    targetRevision: 0.14.0
+    chart: apisix
+    targetRevision: 2.10.0
     helm:
       values: |
-        config:
-          apisix:
-            serviceName: apisix-admin
-            serviceNamespace: apisix
-            servicePort: 9180
-        apisix:
+        service:
+          type: LoadBalancer
+          annotations:
+            service.beta.kubernetes.io/aws-load-balancer-type: "external"
+            service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+            service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+        ingress-controller:
           enabled: true
-          service:
-            type: LoadBalancer    # AWS LBC provisiona el NLB
-            annotations:
-              service.beta.kubernetes.io/aws-load-balancer-type: "external"
-              service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+          config:
+            apisix:
+              serviceName: apisix-admin
+              serviceNamespace: apisix
+              servicePort: 9180
+        etcd:
+          enabled: true
+          replicaCount: 1
+        dashboard:
+          enabled: false
   destination:
     server: https://kubernetes.default.svc
     namespace: apisix
