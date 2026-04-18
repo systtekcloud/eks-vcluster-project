@@ -3,6 +3,8 @@ kind: Application
 metadata:
   name: "argo-apps-{{ .Values.application.workspace }}"
   namespace: argo
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   source:
     repoURL: {{ .Values.application.repoURL }}

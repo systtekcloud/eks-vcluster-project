@@ -113,7 +113,12 @@ See [docs/runbooks/deploy-app.md](docs/runbooks/deploy-app.md).
 
 ## Teardown
 
+Terraform doesn't own resources created dynamically by in-cluster controllers
+(NLBs from Services, EC2 from Karpenter). Run the pre-destroy cleanup first or
+you'll hit IGW `DependencyViolation` and orphan EC2 instances that keep billing.
+
 ```bash
+./scripts/pre-destroy.sh                       # drains LBs + Karpenter nodes
 cd terraform/02-core-infra
 terraform destroy -var-file="environments/dev.tfvars"
 # Cost drops to ~$0. S3 state bucket and GitLab OIDC role survive (01-bootstrap).
