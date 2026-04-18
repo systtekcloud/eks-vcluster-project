@@ -44,13 +44,18 @@ resource "aws_security_group" "cluster" {
   vpc_id      = var.vpc_id
 
   tags = merge(var.tags, {
-    Name                     = "${var.project_name}-eks-cluster-sg"
-    "karpenter.sh/discovery" = var.cluster_name
+    Name = "${var.project_name}-eks-cluster-sg"
   })
 
   lifecycle {
     create_before_destroy = true
   }
+}
+
+resource "aws_ec2_tag" "cluster_managed_sg_karpenter" {
+  resource_id = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
+  key         = "karpenter.sh/discovery"
+  value       = var.cluster_name
 }
 
 resource "aws_vpc_security_group_egress_rule" "cluster_all" {
