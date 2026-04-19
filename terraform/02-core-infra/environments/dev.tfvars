@@ -17,7 +17,7 @@ ci_role_arn    = "arn:aws:iam::899237616120:role/eks-vcluster-platform-gitlab-ci
 
 argocd_version         = "9.5.0"
 gitops_repo_url        = "https://gitlab.com/eks-vcluster-platform/gitops-base-platform.git"
-gitops_target_revision = "dev"
+gitops_target_revision = "HEAD"
 
 
 # LBC
