@@ -24,3 +24,15 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "workload_prefix" {
+  description = "Name prefix of the IAM roles CI may manage (project_name of 02-core-infra)"
+  type        = string
+  default     = "eks-vcluster"
+}
+
+variable "deploy_branches" {
+  description = "Branches allowed to assume the CI role"
+  type        = list(string)
+  default     = ["main", "pre", "dev"]
+}

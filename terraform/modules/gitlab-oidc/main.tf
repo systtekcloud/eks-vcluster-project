@@ -25,6 +25,68 @@ resource "aws_iam_openid_connect_provider" "gitlab" {
 # IAM Role for GitLab CI/CD
 # Trust policy restricts to specific project + branch
 # -----------------------------------------------------------------------------
+# Solo las ramas de despliegue pueden asumir el rol (marcarlas como protegidas en GitLab).
+# La escritura IAM está acotada a los roles de workload y exige permissions boundary.
+# Riesgo residual: ec2/eks/kms/logs siguen siendo amplios.
+# -----------------------------------------------------------------------------
+data "aws_caller_identity" "current" {}
+
+locals {
+  oidc_host    = replace(var.gitlab_url, "https://", "")
+  iam_arn      = "arn:aws:iam::${data.aws_caller_identity.current.account_id}"
+  boundary_arn = "${local.iam_arn}:policy/${var.workload_prefix}-workload-boundary"
+}
+
+# Tope máximo de permisos de los roles que crea CI: no pueden tocar IAM ni asumir otros roles.
+resource "aws_iam_policy" "workload_boundary" {
+  name = "${var.workload_prefix}-workload-boundary"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "AllowByDefault"
+        Effect   = "Allow"
+        Action   = "*"
+        Resource = "*"
+      },
+      {
+        Sid    = "DenyPrivilegeEscalation"
+        Effect = "Deny"
+        Action = [
+          "iam:CreateUser",
+          "iam:CreateRole",
+          "iam:CreateAccessKey",
+          "iam:CreateLoginProfile",
+          "iam:UpdateLoginProfile",
+          "iam:AttachUserPolicy",
+          "iam:PutUserPolicy",
+          "iam:AttachGroupPolicy",
+          "iam:PutGroupPolicy",
+          "iam:AddUserToGroup",
+          "iam:AttachRolePolicy",
+          "iam:PutRolePolicy",
+          "iam:UpdateAssumeRolePolicy",
+          "iam:CreatePolicy",
+          "iam:CreatePolicyVersion",
+          "iam:SetDefaultPolicyVersion",
+          "iam:PutRolePermissionsBoundary",
+          "iam:DeleteRolePermissionsBoundary",
+          "iam:CreateOpenIDConnectProvider",
+          "iam:UpdateOpenIDConnectProviderThumbprint",
+          "iam:AddClientIDToOpenIDConnectProvider",
+          "sts:AssumeRole",
+          "organizations:*",
+          "account:*",
+        ]
+        Resource = "*"
+      }
+    ]
+  })
+
+  tags = var.tags
+}
+
 resource "aws_iam_role" "gitlab_ci" {
   name = "${var.project_name}-gitlab-ci"
 
@@ -39,10 +101,11 @@ resource "aws_iam_role" "gitlab_ci" {
         Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
           StringEquals = {
-            "${replace(var.gitlab_url, "https://", "")}:aud" = var.gitlab_url
-          }
-          StringLike = {
-            "${replace(var.gitlab_url, "https://", "")}:sub" = "project_path:${var.gitlab_project_path}:ref_type:branch:ref:*"
+            "${local.oidc_host}:aud" = var.gitlab_url
+            "${local.oidc_host}:sub" = [
+              for branch in var.deploy_branches :
+              "project_path:${var.gitlab_project_path}:ref_type:branch:ref:${branch}"
+            ]
           }
         }
       }
@@ -128,38 +191,81 @@ resource "aws_iam_role_policy" "gitlab_ci_terraform" {
         }
       },
       {
-        Sid    = "IAMRoles"
+        Sid    = "IAMRead"
+        Effect = "Allow"
+        Action = [
+          "iam:GetRole",
+          "iam:GetRolePolicy",
+          "iam:ListRolePolicies",
+          "iam:ListAttachedRolePolicies",
+          "iam:GetInstanceProfile",
+          "iam:ListInstanceProfilesForRole",
+          "iam:GetOpenIDConnectProvider",
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "IAMWorkloadRolePermissions"
         Effect = "Allow"
         Action = [
           "iam:CreateRole",
-          "iam:DeleteRole",
-          "iam:GetRole",
-          "iam:ListRolePolicies",
-          "iam:ListAttachedRolePolicies",
           "iam:AttachRolePolicy",
           "iam:DetachRolePolicy",
           "iam:PutRolePolicy",
           "iam:DeleteRolePolicy",
-          "iam:GetRolePolicy",
+          "iam:PutRolePermissionsBoundary",
+        ]
+        Resource = "${local.iam_arn}:role/${var.workload_prefix}-*"
+        Condition = {
+          StringEquals = { "iam:PermissionsBoundary" = local.boundary_arn }
+        }
+      },
+      {
+        Sid    = "IAMWorkloadRoleLifecycle"
+        Effect = "Allow"
+        Action = [
+          "iam:DeleteRole",
           "iam:TagRole",
           "iam:UntagRole",
           "iam:PassRole",
-          "iam:CreateOpenIDConnectProvider",
-          "iam:DeleteOpenIDConnectProvider",
-          "iam:GetOpenIDConnectProvider",
-          "iam:TagOpenIDConnectProvider",
+          "iam:UpdateAssumeRolePolicy",
+        ]
+        Resource = "${local.iam_arn}:role/${var.workload_prefix}-*"
+      },
+      {
+        Sid    = "IAMInstanceProfiles"
+        Effect = "Allow"
+        Action = [
           "iam:CreateInstanceProfile",
           "iam:DeleteInstanceProfile",
-          "iam:GetInstanceProfile",
           "iam:AddRoleToInstanceProfile",
           "iam:RemoveRoleFromInstanceProfile",
           "iam:TagInstanceProfile",
-          "iam:ListInstanceProfilesForRole",
-          "iam:CreateServiceLinkedRole",
-          "iam:UpdateAssumeRolePolicy",
-          "iam:PutRolePermissionsBoundary"
         ]
-        Resource = "*"
+        Resource = "${local.iam_arn}:instance-profile/${var.workload_prefix}-*"
+      },
+      {
+        Sid    = "IAMEKSOidcProvider"
+        Effect = "Allow"
+        Action = [
+          "iam:CreateOpenIDConnectProvider",
+          "iam:DeleteOpenIDConnectProvider",
+          "iam:TagOpenIDConnectProvider",
+        ]
+        Resource = "${local.iam_arn}:oidc-provider/oidc.eks.${var.region}.amazonaws.com/*"
+      },
+      {
+        Sid      = "IAMServiceLinkedRoles"
+        Effect   = "Allow"
+        Action   = ["iam:CreateServiceLinkedRole"]
+        Resource = "${local.iam_arn}:role/aws-service-role/*"
+      },
+      {
+        # El rol de CI comparte prefijo con los de workload: nunca puede modificarse a sí mismo.
+        Sid      = "DenySelfModification"
+        Effect   = "Deny"
+        Action   = ["iam:*Role*"]
+        Resource = aws_iam_role.gitlab_ci.arn
       },
       {
         Sid    = "EKSAdditionalInfrastructure"

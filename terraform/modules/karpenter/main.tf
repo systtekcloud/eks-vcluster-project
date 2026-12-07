@@ -8,11 +8,19 @@ locals {
   karpenter_service_account = "karpenter"
 }
 
+data "aws_caller_identity" "current" {}
+
+locals {
+  # La policy la crea 01-bootstrap (módulo gitlab-oidc).
+  workload_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project_name}-workload-boundary"
+}
+
 # -----------------------------------------------------------------------------
 # IAM Role for Karpenter Controller (IRSA)
 # -----------------------------------------------------------------------------
 resource "aws_iam_role" "karpenter_controller" {
-  name = "${var.project_name}-karpenter-controller"
+  name                 = "${var.project_name}-karpenter-controller"
+  permissions_boundary = local.workload_boundary_arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

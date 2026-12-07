@@ -3,11 +3,19 @@
 # Creates EKS cluster, managed node group (system), IAM roles, and OIDC provider
 # -----------------------------------------------------------------------------
 
+data "aws_caller_identity" "current" {}
+
+locals {
+  # La policy la crea 01-bootstrap (módulo gitlab-oidc).
+  workload_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project_name}-workload-boundary"
+}
+
 # -----------------------------------------------------------------------------
 # Cluster IAM Role
 # -----------------------------------------------------------------------------
 resource "aws_iam_role" "cluster" {
-  name = "${var.project_name}-eks-cluster-role"
+  name                 = "${var.project_name}-eks-cluster-role"
+  permissions_boundary = local.workload_boundary_arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -112,7 +120,8 @@ resource "aws_iam_openid_connect_provider" "cluster" {
 # Node Group IAM Role
 # -----------------------------------------------------------------------------
 resource "aws_iam_role" "node_group" {
-  name = "${var.project_name}-eks-node-role"
+  name                 = "${var.project_name}-eks-node-role"
+  permissions_boundary = local.workload_boundary_arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -277,7 +286,8 @@ resource "aws_eks_addon" "pod_identity" {
 # Required for dynamic PVC provisioning (vcluster, postgres, keycloak, etc.)
 # -----------------------------------------------------------------------------
 resource "aws_iam_role" "ebs_csi" {
-  name = "${var.project_name}-ebs-csi-role"
+  name                 = "${var.project_name}-ebs-csi-role"
+  permissions_boundary = local.workload_boundary_arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -324,7 +334,8 @@ resource "aws_eks_addon" "ebs_csi" {
 # Helm chart installed via ArgoCD (gitops/platform/components/aws-lbc)
 # -----------------------------------------------------------------------------
 resource "aws_iam_role" "aws_lbc" {
-  name = "${var.project_name}-aws-lbc-role"
+  name                 = "${var.project_name}-aws-lbc-role"
+  permissions_boundary = local.workload_boundary_arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
