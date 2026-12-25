@@ -37,7 +37,7 @@ AWS Account
         └── vcluster-pro  → apps in pro
 ```
 
-See [docs/architecture.md](docs/architecture.md) for the full design.
+See [docs/02-architecture.md](docs/02-architecture.md) for the full design.
 
 ## Stack
 
@@ -68,7 +68,7 @@ helm >= 3.14
 argocd-cli       # optional, for CLI operations
 ```
 
-AWS credentials with `devops` profile configured. The `terraform.tfvars` must be populated — see [docs/getting-started.md](docs/getting-started.md).
+AWS credentials with `devops` profile configured. The `terraform.tfvars` must be populated — see [docs/01-getting-started.md](docs/01-getting-started.md).
 
 ## Quick Start
 
@@ -83,17 +83,17 @@ terraform init
 terraform apply -var-file="environments/dev.tfvars"
 
 # 3. Configure kubeconfig
-aws eks update-kubeconfig --region eu-west-1 --name eks-monitoring-cluster-dev
+aws eks update-kubeconfig --region eu-west-1 --name eks-vcluster-dev
 
 # 4. Seed Vault secrets (required before platform components start)
-# See docs/runbooks/vault-seed.md
+# See the gitops-base-platform runbooks
 
 # 5. Watch ArgoCD sync the platform
-kubectl port-forward svc/argocd-server -n argocd 8080:443
+kubectl port-forward svc/argocd-server -n argo 8080:443
 # Open http://localhost:8080
 ```
 
-Full step-by-step in [docs/getting-started.md](docs/getting-started.md).
+Full step-by-step in [docs/01-getting-started.md](docs/01-getting-started.md).
 
 ## Deploying an App
 
@@ -137,20 +137,24 @@ terraform destroy -var-file="environments/dev.tfvars"
 ├── charts/
 │   └── app-umbrella/        # Umbrella chart template for apps
 └── docs/
-    ├── architecture.md      # Design decisions and diagrams
-    ├── getting-started.md   # Full bootstrap guide
-    ├── components/          # Per-component deep dives
-    └── runbooks/            # Operational procedures
+    ├── 01-getting-started.md   # Full bootstrap guide
+    ├── 02-architecture.md      # Design decisions and diagrams
+    ├── 03-cost-optimization.md # Infra cost levers
+    ├── ops-troubleshooting.md  # Infra ops & teardown
+    ├── components/             # Per-component deep dives (karpenter, gitlab-oidc)
+    └── design/                 # Design notes (apisix-eks)
 ```
 
 ## Documentation
 
 | Doc | Description |
 |---|---|
-| [Architecture](docs/architecture.md) | Design decisions, component interactions, trade-offs |
-| [Getting Started](docs/getting-started.md) | Full bootstrap from zero |
-| [Karpenter](docs/components/karpenter.md) | Autoscaling operations and configuration |
-| [GitLab OIDC](docs/components/gitlab-oidc.md) | AWS OIDC federation for CI/CD |
-| [Vault Seed](docs/runbooks/vault-seed.md) | Seed secrets after cluster bootstrap |
-| [Deploy App](docs/runbooks/deploy-app.md) | Deploy an app with the umbrella chart |
-| [Promote App](docs/runbooks/promote-app.md) | Promote across dev → pre → pro via Kargo |
+| [Getting Started](docs/01-getting-started.md) | Full bootstrap from zero |
+| [Architecture](docs/02-architecture.md) | Design decisions, component interactions, trade-offs |
+| [Cost Optimization](docs/03-cost-optimization.md) | Infra cost estimate and optimization levers |
+| [Operations & Troubleshooting](docs/ops-troubleshooting.md) | Infra ops, teardown, common failures |
+| [Karpenter](docs/components/01-karpenter.md) | Autoscaling operations and configuration |
+| [GitLab OIDC](docs/components/02-gitlab-oidc.md) | AWS OIDC federation for CI/CD |
+| [APISIX on EKS (design)](docs/design/apisix-eks.md) | ETDP-36: install APISIX gateway via Terraform |
+
+Platform-component runbooks (Vault seed, app deploy, Kargo promotion) live in the [gitops-base-platform](https://gitlab.com/eks-vcluster-platform/gitops-base-platform) repo.

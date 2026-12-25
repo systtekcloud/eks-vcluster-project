@@ -1,10 +1,10 @@
-# GitLab OIDC Setup Guide — AWS Authentication
+# GitLab OIDC — AWS Authentication
 
-This guide walks through configuring **OIDC federation** between GitLab CI/CD and AWS, so pipelines can assume an IAM Role without storing static AWS credentials.
+**OIDC federation** between GitLab CI/CD and AWS lets pipelines assume an IAM Role without storing static AWS credentials. It is provisioned in the **`01-bootstrap`** layer (`terraform/modules/gitlab-oidc`), which runs once per account from a local machine.
 
 ## How It Works
 
-```
+```text
 GitLab CI Job                    AWS
 ────────────                    ───
 1. Job starts
@@ -13,29 +13,36 @@ GitLab CI Job                    AWS
     sub: project_path:...)  ◀──── 5. Job uses AWS with temp creds
 ```
 
-## Step 1: Create OIDC Identity Provider in AWS
+Resources created by `01-bootstrap` (default `project_name = eks-vcluster-platform`):
 
-### Option A: Via Terraform (Recommended)
+| Resource | Name |
+|---|---|
+| OIDC provider | `eks-vcluster-platform-gitlab-oidc` |
+| CI role | `eks-vcluster-platform-gitlab-ci` |
+| TF state bucket | `eks-vcluster-platform-tfstate` |
+| Human admin role | `eksadmin` (for local Terraform + EKS access) |
 
-This project's `terraform/modules/gitlab-oidc/` module creates everything automatically. Just set `gitlab_project_path` in `terraform.tfvars`:
+## Step 1 — Create the OIDC provider + CI role (Terraform)
+
+Set `gitlab_project_path` in `terraform/01-bootstrap/terraform.tfvars`:
 
 ```hcl
-gitlab_project_path = "your-group/your-project"
+gitlab_project_path = "eks-vcluster-platform/eks-vcluster"
 ```
 
-Then `terraform apply` creates the OIDC provider + IAM Role.
+Then apply once from your local machine (using a profile that can create IAM):
 
-### Option B: Manual (AWS Console)
+```bash
+cd terraform/01-bootstrap
+terraform init
+terraform apply
+```
 
-1. Go to **IAM → Identity providers → Add provider**
-2. Select **OpenID Connect**
-3. Provider URL: `https://gitlab.com`
-4. Audience: `https://gitlab.com`
-5. Click **Get thumbprint** → **Add provider**
+This creates the OIDC provider **and** the `eks-vcluster-platform-gitlab-ci` role in one step. Manual (console) creation is not needed.
 
-## Step 2: Create IAM Role
+## Step 2 — Trust policy (managed by the module)
 
-### Trust Policy
+The module wires this trust relationship automatically; shown for reference:
 
 ```json
 {
@@ -48,11 +55,9 @@ Then `terraform apply` creates the OIDC provider + IAM Role.
       },
       "Action": "sts:AssumeRoleWithWebIdentity",
       "Condition": {
-        "StringEquals": {
-          "gitlab.com:aud": "https://gitlab.com"
-        },
+        "StringEquals": { "gitlab.com:aud": "https://gitlab.com" },
         "StringLike": {
-          "gitlab.com:sub": "project_path:YOUR-GROUP/YOUR-PROJECT:ref_type:branch:ref:*"
+          "gitlab.com:sub": "project_path:eks-vcluster-platform/eks-vcluster:ref_type:branch:ref:*"
         }
       }
     }
@@ -60,37 +65,35 @@ Then `terraform apply` creates the OIDC provider + IAM Role.
 }
 ```
 
-**Important:**
-- Replace `ACCOUNT_ID` with your AWS account ID
-- Replace `YOUR-GROUP/YOUR-PROJECT` with your GitLab project path
-- The `sub` condition restricts access — use `ref:main` to limit to main branch only
+The `sub` condition restricts which project/branch may assume the role. Tighten `ref:*` to `ref:main` to limit to the default branch only.
 
-### Required Permissions
+### Permissions attached to the CI role
 
-Attach a policy with these permissions (see `terraform/modules/gitlab-oidc/main.tf` for the full policy):
+The role runs the full `02-core-infra` layer, so it carries two inline policies (`terraform/modules/gitlab-oidc/main.tf`):
 
-| Permission Group | Actions |
+| Policy | Scope |
 |---|---|
-| EKS | `DescribeCluster`, `ListClusters`, `AccessKubernetesApi` |
-| EC2/VPC | All EC2 actions (region-scoped) |
-| S3 (TF state) | `GetObject`, `PutObject`, `ListBucket` on state bucket |
-| IAM | Role/profile CRUD for Karpenter IRSA |
-| SQS | Actions on Karpenter interruption queue |
-| EventBridge | Rules for Spot interruption events |
+| `EKSAccess` | `DescribeCluster`, `ListClusters`, `AccessKubernetesApi` |
+| `TerraformAccess` | EC2/VPC, S3 on `eks-vcluster-platform-tfstate`, IAM (Karpenter/LBC/EBS IRSA), SQS + EventBridge (Spot interruption) |
 
-## Step 3: Configure GitLab CI/CD
+## Step 3 — Configure GitLab CI/CD
 
-### 3.1 Add CI/CD Variable
+### 3.1 Add CI/CD variable
 
-Go to **Settings → CI/CD → Variables**:
+**Settings → CI/CD → Variables**:
 
 | Key | Value | Protected | Masked |
 |---|---|---|---|
-| `ROLE_ARN` | `arn:aws:iam::ACCOUNT_ID:role/lab02-eks-monitoring-gitlab-ci` | ✅ | ✅ |
+| `ROLE_ARN` | `arn:aws:iam::ACCOUNT_ID:role/eks-vcluster-platform-gitlab-ci` | ✅ | ✅ |
 
-Get this value from Terraform output: `terraform output gitlab_ci_role_arn`
+Get the value from the bootstrap output:
 
-### 3.2 Use id_tokens in Pipeline
+```bash
+cd terraform/01-bootstrap
+terraform output gitlab_ci_role_arn
+```
+
+### 3.2 Use id_tokens in the pipeline
 
 ```yaml
 my_job:
@@ -112,16 +115,25 @@ my_job:
     - aws sts get-caller-identity  # Verify it works
 ```
 
-## Step 4: Validate
+## Step 4 — Validate
 
-Run a test job that only calls `aws sts get-caller-identity`. If successful, the output shows:
+Run a job that only calls `aws sts get-caller-identity`. On success:
 
 ```json
 {
   "UserId": "AROA...:gitlab-ci-12345",
   "Account": "123456789012",
-  "Arn": "arn:aws:sts::123456789012:assumed-role/lab02-eks-monitoring-gitlab-ci/gitlab-ci-12345"
+  "Arn": "arn:aws:sts::123456789012:assumed-role/eks-vcluster-platform-gitlab-ci/gitlab-ci-12345"
 }
+```
+
+## Token rotation
+
+GitLab OIDC tokens are ephemeral (issued per job, ~1h). No manual rotation needed. If GitLab rotates its TLS certificate and the provider thumbprint drifts, re-apply the bootstrap layer:
+
+```bash
+cd terraform/01-bootstrap
+terraform apply -target=module.gitlab_oidc
 ```
 
 ## Troubleshooting
@@ -131,5 +143,5 @@ Run a test job that only calls `aws sts get-caller-identity`. If successful, the
 | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | Trust policy misconfigured | Check `sub` claim matches your project path |
 | `Token is expired` | Job ran too long | Increase `--duration-seconds` or re-assume mid-job |
 | `Audience in token doesn't match` | Wrong `aud` in id_tokens | Must be `https://gitlab.com` |
-| `No OpenIDConnect provider found` | OIDC provider not created | Run `terraform apply` or create manually |
-| `project_path doesn't match` | Wrong `gitlab_project_path` variable | Check exact path in GitLab (case-sensitive) |
+| `No OpenIDConnect provider found` | Bootstrap not applied | Run `terraform apply` in `01-bootstrap` |
+| `project_path doesn't match` | Wrong `gitlab_project_path` | Check exact path in GitLab (case-sensitive) |

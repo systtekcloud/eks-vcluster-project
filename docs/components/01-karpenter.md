@@ -1,8 +1,10 @@
-# Karpenter Guide
+# Karpenter
+
+Karpenter is the node autoscaler for the host EKS cluster. Terraform installs the **controller + CRDs** (`terraform/modules/karpenter`); the **NodePool** and **EC2NodeClass** objects are managed by ArgoCD from [gitops-base-platform](https://gitlab.com/eks-vcluster-platform/gitops-base-platform.git) (not in this repo).
 
 ## How Karpenter Works
 
-```
+```text
 Pending Pod → Karpenter Controller → Evaluates NodePool → Launches EC2 → Pod Scheduled
                                          │
                                          ▼
@@ -15,12 +17,13 @@ Karpenter watches for unschedulable pods, matches them against `NodePool` requir
 
 ## Key Resources
 
+> These objects live in the gitops repo (`platform/components/karpenter`). Shown here for reference.
+
 ### NodePool
 
 Defines **what** Karpenter can provision:
 
 ```yaml
-# See k8s/manifests/karpenter-nodepool.yaml
 spec:
   requirements:
     - key: karpenter.k8s.aws/instance-category
@@ -28,21 +31,21 @@ spec:
     - key: karpenter.sh/capacity-type
       values: ["on-demand", "spot"] # Pricing model
   limits:
-    cpu: "10"                       # Max total vCPUs
+    cpu: "10"                       # Max total vCPUs (karpenter_nodepool_cpu_limit)
 ```
 
 ### EC2NodeClass
 
-Defines **how** nodes are configured:
+Defines **how** nodes are configured. Node role and discovery tags come from Terraform:
 
 ```yaml
 spec:
-  role: lab02-eks-monitoring-eks-node-role
+  role: eks-vcluster-eks-node-role          # created by module.eks
   amiSelectorTerms:
-    - alias: al2023@latest   # Amazon Linux 2023
+    - alias: al2023@latest                  # Amazon Linux 2023
   subnetSelectorTerms:
     - tags:
-        karpenter.sh/discovery: lab02-eks-monitoring-dev
+        karpenter.sh/discovery: eks-vcluster-dev   # = cluster_name (project_name-environment)
 ```
 
 ## Common Operations
@@ -69,12 +72,11 @@ kubectl get nodepool default -o jsonpath='{.status}'
 
 ### Scale Up
 
-Karpenter scales up automatically when pods are pending. To force:
+Karpenter scales up automatically when pods are pending. To force it, deploy any workload that needs more capacity:
 
 ```bash
-# Deploy a workload that requires more capacity
-kubectl scale deployment sample-app --replicas=10 -n monitoring
-# Karpenter will provision new nodes within seconds
+kubectl scale deployment <your-deployment> --replicas=10 -n <namespace>
+# Karpenter provisions new nodes within seconds
 ```
 
 ### Consolidation
@@ -86,36 +88,30 @@ This project uses `WhenEmptyOrUnderutilized` consolidation:
 
 ```bash
 # Scale down and watch consolidation
-kubectl scale deployment sample-app --replicas=1 -n monitoring
-# After ~60s, excess nodes will be terminated
+kubectl scale deployment <your-deployment> --replicas=1 -n <namespace>
+# After ~60s, excess nodes are terminated
 ```
 
 ### Update AMI
 
-To rotate to a new AMI:
+To rotate to a new AMI (edit the object in the gitops repo, ArgoCD applies it):
 
 ```bash
-# Option 1: Update EC2NodeClass (Karpenter handles rolling update)
-kubectl edit ec2nodeclass default
-# Change amiSelectorTerms
-
-# Option 2: Force rotation via expireAfter
-# Nodes expire after 720h (30 days) by default — see NodePool spec
+# Karpenter handles the rolling update when amiSelectorTerms changes.
+# Or force rotation via expireAfter on the NodePool (default 720h / 30 days).
 ```
 
 ### Adjust Limits
 
-```bash
-kubectl edit nodepool default
-# Change spec.limits.cpu to desired value
-```
+Change `karpenter_nodepool_cpu_limit` in `terraform/02-core-infra/environments/<env>.tfvars`
+(or edit the NodePool object in gitops for a live change).
 
 ## Spot Interruption Handling
 
-This project includes an SQS queue for handling Spot interruptions:
+`terraform/modules/karpenter` provisions an SQS queue for Spot interruptions:
 
 1. AWS sends interruption notice to EventBridge
-2. EventBridge routes to SQS queue
+2. EventBridge routes to the SQS queue
 3. Karpenter drains the node gracefully before termination
 
 No action needed — this works automatically.
@@ -125,6 +121,7 @@ No action needed — this works automatically.
 | Symptom | Check | Fix |
 |---|---|---|
 | Pods stuck Pending | `kubectl get nodeclaims` | Check NodePool limits, EC2NodeClass subnet tags |
-| Nodes not joining | EC2 console → instance status | Check node IAM role, security groups |
+| Nodes not joining | EC2 console → instance status | Check node IAM role (`eks-vcluster-eks-node-role`), security groups |
 | Wrong instance type | `kubectl describe nodeclaim` | Adjust NodePool requirements |
 | Node not consolidating | `kubectl get nodepool -o yaml` | Verify disruption policy is set |
+| Subnets not discovered | `kubectl get ec2nodeclass default -o yaml` | Tag `karpenter.sh/discovery` must equal `eks-vcluster-<env>` |
